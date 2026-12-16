@@ -6,7 +6,15 @@ import { isValidDate, isValidTime } from '../domain/dates';
 import { CURRENCIES, MAX_CENTS } from '../domain/money';
 import type { Settings, Snapshot } from '../domain/types';
 
-export const DEFAULT_SETTINGS: Settings = { currency: 'EUR', hide_balances: false, accent: '#8B3DFF', glow: true };
+export const DEFAULT_SETTINGS: Settings = {
+  currency: 'EUR', hide_balances: false, accent: '#8B3DFF', glow: true,
+  biometric_lock: true, widget_show_amounts: false,
+  notif_enabled: false, notif_payment: true, notif_recurring: true, notif_income: true, notif_pending: true,
+  notif_budget_warn: true, notif_budget_over: true, notif_goals: true, notif_lead_days: 1, notif_hour: 10,
+};
+
+export const LEAD_DAYS = [0, 1, 2, 3, 7];
+export const NOTIF_HOURS = [8, 9, 10, 12, 14, 18, 20];
 
 type Check = (v: unknown) => boolean;
 const int: Check = (v) => Number.isSafeInteger(v);
@@ -101,6 +109,10 @@ export function validateSnapshot(raw: unknown): Snapshot {
   if (typeof st.currency === 'string' && Object.prototype.hasOwnProperty.call(CURRENCIES, st.currency)) s.settings.currency = st.currency;
   if (typeof st.hide_balances === 'boolean') s.settings.hide_balances = st.hide_balances;
   if (typeof st.glow === 'boolean') s.settings.glow = st.glow;
+  for (const k of ['biometric_lock', 'widget_show_amounts', 'notif_enabled', 'notif_payment', 'notif_recurring', 'notif_income', 'notif_pending', 'notif_budget_warn', 'notif_budget_over', 'notif_goals'] as const)
+    if (typeof st[k] === 'boolean') s.settings[k] = st[k];
+  if (LEAD_DAYS.includes(st.notif_lead_days)) s.settings.notif_lead_days = st.notif_lead_days;
+  if (NOTIF_HOURS.includes(st.notif_hour)) s.settings.notif_hour = st.notif_hour;
   if (typeof st.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(st.accent)) s.settings.accent = st.accent;
   return s;
 }

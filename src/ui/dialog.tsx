@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { Modal, View } from 'react-native';
 import { Button, Txt } from './kit';
+import { useLocked } from './lockState';
 import { C } from './theme';
 
 interface State {
@@ -21,6 +22,7 @@ const Ctx = createContext<Api | null>(null);
 
 export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State | null>(null);
+  const locked = useLocked();
   const api = useMemo<Api>(
     () => ({
       alert: (title, message) => setState({ title, message, resolve: () => {} }),
@@ -35,7 +37,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      <Modal visible={!!state} transparent animationType="fade" statusBarTranslucent onRequestClose={() => close(false)}>
+      <Modal visible={!!state && !locked} transparent animationType="fade" statusBarTranslucent onRequestClose={() => close(false)}>
         <View style={{ flex: 1, backgroundColor: '#000C', justifyContent: 'center', padding: 28 }}>
           {state && (
             <View style={{ backgroundColor: C.surface2, borderRadius: 24, padding: 22, gap: 12, borderWidth: 1, borderColor: C.border }}>

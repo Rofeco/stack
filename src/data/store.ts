@@ -1,5 +1,5 @@
 /**
- * Almacén de STACK: toda la información vive en un único archivo JSON.
+ * Almacén de Buck Me: toda la información vive en un único archivo JSON.
  *
  * Escritura segura. En cada guardado:
  *   1. Se escribe el nuevo contenido en `stack-data.tmp.json`.

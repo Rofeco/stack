@@ -41,7 +41,7 @@ export default function Home() {
   const hidden = data.settings.hide_balances;
 
   return (
-    <TabScreen title="STACK" subtitle={formatMonth(today)}
+    <TabScreen title="Buck Me" logo subtitle={formatMonth(today)}
       right={<>
         <IconButton icon={hidden ? 'eye-off-outline' : 'eye-outline'} label={hidden ? 'Mostrar saldos' : 'Ocultar saldos'} onPress={() => mutate((db) => saveSetting(db, 'hide_balances', !hidden))} />
         <IconButton icon="cog-outline" label="Configuración" onPress={() => router.push('/settings')} />
@@ -116,7 +116,7 @@ export default function Home() {
       </View>
 
       {data.accounts.length === 0 ? (
-        <Empty icon="wallet-plus-outline" title="Empieza con una cuenta" text="Añade tu banco, tu efectivo o tu hucha con el saldo que tienen hoy. El resto lo calcula STACK." action="Crear cuenta" onAction={() => router.push('/account/form')} />
+        <Empty icon="wallet-plus-outline" title="Empieza con una cuenta" text="Añade tu banco, tu efectivo o tu hucha con el saldo que tienen hoy. El resto lo calcula Buck Me." action="Crear cuenta" onAction={() => router.push('/account/form')} />
       ) : (
         <>
           <Section title="Evolución del saldo" action="Ver analytics" onAction={() => router.navigate('/analytics')} />

@@ -10,6 +10,7 @@ import { loadSnapshot, UserError } from '../data/repo';
 import { CorruptDataError, type JsonStore as DB } from '../data/store';
 import { today as getToday } from '../domain/dates';
 import type { Snapshot } from '../domain/types';
+import { syncNative } from '../native';
 import { useDialog } from './dialog';
 import { Button, Txt } from './kit';
 import { C } from './theme';
@@ -35,6 +36,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       setCorrupt(false);
       setData(await loadSnapshot(await getDb()));
+      syncNative();
     } catch (e) {
       console.error(e);
       setCorrupt(e instanceof CorruptDataError);
@@ -45,7 +47,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const startOver = useCallback(async () => {
     const ok = await dialog.confirm({
       title: 'Empezar de nuevo', confirmLabel: 'Apartar y continuar', destructive: true,
-      message: 'Los archivos dañados se apartarán sin borrarlos y STACK se abrirá vacía. Después podrás importar una copia de seguridad desde Configuración.',
+      message: 'Los archivos dañados se apartarán sin borrarlos y Buck Me se abrirá vacía. Después podrás importar una copia de seguridad desde Configuración.',
     });
     if (!ok) return;
     try {
@@ -62,7 +64,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const tick = () => setToday(getToday());
-    const sub = AppState.addEventListener('change', tick);
+    const sub = AppState.addEventListener('change', (state) => {
+      tick();
+      if (state === 'active') syncNative();
+    });
     const id = setInterval(tick, 60_000);
     return () => {
       sub.remove();
@@ -76,6 +81,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const db = await getDb();
         await op(db);
         setData(await loadSnapshot(db));
+        syncNative();
         return true;
       } catch (e) {
         if (!(e instanceof UserError)) console.error(e);

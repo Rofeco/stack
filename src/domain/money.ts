@@ -1,4 +1,4 @@
-/** Todo el dinero de STACK se maneja en céntimos enteros. */
+/** Todo el dinero de Buck Me se maneja en céntimos enteros. */
 
 export const MAX_CENTS = 99_999_999_999; // 999.999.999,99
 

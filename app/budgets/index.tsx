@@ -20,7 +20,7 @@ export default function Budgets() {
   return (
     <Page title="Budgets" right={<IconButton icon="plus" label="Crear presupuesto" onPress={() => router.push('/budgets/form')} />}>
       {items.length === 0 ? (
-        <Empty icon="gauge" title="Sin presupuestos" text="Pon un límite mensual a Alimentación, Ocio o la categoría que quieras y STACK te avisará cuando te acerques." action="Crear presupuesto" onAction={() => router.push('/budgets/form')} />
+        <Empty icon="gauge" title="Sin presupuestos" text="Pon un límite mensual a Alimentación, Ocio o la categoría que quieras y Buck Me te avisará cuando te acerques." action="Crear presupuesto" onAction={() => router.push('/budgets/form')} />
       ) : (
         <Txt size={13} color={C.dim}>Consumo de {formatMonth(today)}. Se reinicia cada mes.</Txt>
       )}

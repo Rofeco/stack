@@ -82,6 +82,18 @@ export interface Settings {
   hide_balances: boolean;
   accent: string;
   glow: boolean;
+  biometric_lock: boolean;
+  widget_show_amounts: boolean;
+  notif_enabled: boolean;
+  notif_payment: boolean;
+  notif_recurring: boolean;
+  notif_income: boolean;
+  notif_pending: boolean;
+  notif_budget_warn: boolean;
+  notif_budget_over: boolean;
+  notif_goals: boolean;
+  notif_lead_days: number;
+  notif_hour: number;
 }
 
 export interface Snapshot {

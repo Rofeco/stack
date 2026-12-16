@@ -1,5 +1,5 @@
 /**
- * Excluye todos los datos de STACK de las copias automáticas de Android.
+ * Excluye todos los datos de Buck Me de las copias automáticas de Android.
  *  - allowBackup="false" (app.json) cubre Auto Backup hasta Android 11.
  *  - A partir de Android 12 hacen falta además dataExtractionRules, o los datos
  *    pueden salir del móvil en una transferencia entre dispositivos.

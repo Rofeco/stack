@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/buckme_root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:background="@drawable/buckme_widget_bg" android:padding="12dp" android:gravity="center_vertical">
+  <ImageView android:layout_width="38dp" android:layout_height="38dp" android:src="@drawable/buckme_logo" android:contentDescription="Buck Me" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+    android:text="Disponible" android:textColor="#B3FFFFFF" android:textSize="11sp" android:maxLines="1" />
+  <TextView android:id="@+id/buckme_available" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="••••" android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

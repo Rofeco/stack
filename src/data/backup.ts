@@ -26,7 +26,7 @@ export async function restoreBackup(db: DB, json: string): Promise<void> {
     throw new UserError("El archivo no es un JSON válido.");
   }
   if (parsed?.format !== FORMAT || parsed?.version !== 1 || typeof parsed?.data !== "object" || !parsed.data)
-    throw new UserError("El archivo no es una copia de seguridad de STACK.");
+    throw new UserError("El archivo no es una copia de seguridad de Buck Me.");
   let data: Snapshot;
   try {
     data = validateSnapshot(parsed.data);
@@ -35,7 +35,12 @@ export async function restoreBackup(db: DB, json: string): Promise<void> {
     throw e;
   }
   await db.tx((s) => {
+    // Bloqueo, widget y avisos son ajustes de este móvil: una copia no puede cambiarlos.
+    const device = Object.fromEntries(
+      Object.entries(s.settings).filter(([k]) => k === 'biometric_lock' || k === 'widget_show_amounts' || k.startsWith('notif_')),
+    );
     Object.assign(s, data);
+    Object.assign(s.settings, device);
   });
 }
 

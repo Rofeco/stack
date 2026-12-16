@@ -1,0 +1,93 @@
+name: Buck Me (compilar y probar)
+
+on:
+  push:
+    branches: [buckme]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buckme
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generar proyecto Android
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/^expo.useLegacyPackaging=.*/expo.useLegacyPackaging=true/' android/gradle.properties
+        env:
+          CI: '1'
+      - name: Compilar APK para el móvil
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        env:
+          NODE_ENV: production
+      - name: Verificar el APK
+        run: |
+          mkdir dist-apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist-apk/BuckMe.apk
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose --print-certs dist-apk/BuckMe.apk | tee dist-apk/firma.txt
+          "$BT/aapt2" dump badging dist-apk/BuckMe.apk | tee dist-apk/badging.txt
+          "$BT/aapt2" dump permissions dist-apk/BuckMe.apk | tee dist-apk/permisos.txt
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml dist-apk/BuckMe.apk > dist-apk/manifest.txt
+          ls -la dist-apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BuckMe-apk
+          path: dist-apk
+      - name: Compilar APK para el emulador (con anfitrión de widgets de prueba)
+        run: |
+          python3 ci/inject_widget_host.py
+          (cd android && NODE_ENV=production ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
+          mkdir dist-test
+          cp android/app/build/outputs/apk/release/app-release.apk dist-test/test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-apk
+          path: dist-test
+
+  emulador:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-apk
+          path: dist-test
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: python3 ci/emulator_test.py dist-test/test.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias
+          path: evidencias

@@ -8,6 +8,7 @@ import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogProvider } from '../src/ui/dialog';
 import { AccentCtx } from '../src/ui/kit';
+import { LockGate } from '../src/ui/lock';
 import { StoreProvider, useStore } from '../src/ui/store';
 import { C } from '../src/ui/theme';
 
@@ -34,7 +35,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <DialogProvider>
         <StoreProvider>
-          <Navigation />
+          <LockGate>
+            <Navigation />
+          </LockGate>
         </StoreProvider>
       </DialogProvider>
       <StatusBar style="light" />

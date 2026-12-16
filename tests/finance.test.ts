@@ -397,3 +397,43 @@ test('CSV', async () => {
   await R.saveTransaction(c.db, tx({ amount_cents: 1250, concept: 'Pan; "leche"', category_id: c.food, account_id: c.bank, date: '2026-03-02' }));
   assert.match(buildCsv(await c.snap()), /02\/03\/2026;12:00;Gasto;"Pan; ""leche""";Alimentación;Banco;;-12,50;EUR;/);
 });
+
+test('ajustes nuevos: valores por defecto seguros y valores inválidos descartados', async () => {
+  const { validateSnapshot } = await import('../src/data/validate');
+  const { emptySnapshot } = await import('../src/data/store');
+  const raw: any = emptySnapshot();
+  raw.settings = { currency: 'EUR' };
+  let s = validateSnapshot(raw).settings;
+  assert.equal(s.biometric_lock, true);
+  assert.equal(s.widget_show_amounts, false);
+  assert.equal(s.notif_enabled, false);
+  raw.settings = { biometric_lock: 'no', notif_lead_days: 999, notif_hour: -1 };
+  s = validateSnapshot(raw).settings;
+  assert.equal(s.biometric_lock, true);
+  assert.equal(s.notif_lead_days, 1);
+  assert.equal(s.notif_hour, 10);
+});
+
+test('importar una copia no cambia bloqueo, widget ni avisos de este móvil', async () => {
+  const { JsonStore, emptySnapshot } = await import('../src/data/store');
+  const { restoreBackup } = await import('../src/data/backup');
+  const files = new Map<string, string>();
+  const db = await JsonStore.open({
+    exists: async (n) => files.has(n),
+    read: async (n) => files.get(n)!,
+    write: async (n, t) => void files.set(n, t),
+    move: async (a, b) => { files.set(b, files.get(a)!); files.delete(a); },
+    remove: async (n) => void files.delete(n),
+  });
+  const data = emptySnapshot();
+  data.settings.biometric_lock = false;
+  data.settings.widget_show_amounts = true;
+  data.settings.notif_enabled = true;
+  data.settings.currency = 'USD';
+  await restoreBackup(db, JSON.stringify({ format: 'stack-backup', version: 1, data }));
+  const s = db.snapshot().settings;
+  assert.equal(s.currency, 'USD');
+  assert.equal(s.biometric_lock, true);
+  assert.equal(s.widget_show_amounts, false);
+  assert.equal(s.notif_enabled, false);
+});

@@ -1,14 +1,29 @@
 import { router } from 'expo-router';
-import React from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, PermissionsAndroid, Platform, Pressable, Switch, View } from 'react-native';
 import { buildBackup, buildCsv, restoreBackup } from '../../src/data/backup';
 import { saveSetting, wipeAll } from '../../src/data/repo';
+import { LEAD_DAYS, NOTIF_HOURS } from '../../src/data/validate';
+import { native } from '../../src/native';
+import { AUTH_MESSAGES, authenticate } from '../../src/ui/biometrics';
 import { CURRENCIES } from '../../src/domain/money';
 import { useDialog } from '../../src/ui/dialog';
 import { pickText, shareText } from '../../src/ui/files';
 import { Card, Icon, IconBadge, Label, Page, Press, Section, Select, Txt, useAccent } from '../../src/ui/kit';
 import { useStore } from '../../src/ui/store';
 import { ACCENTS, C } from '../../src/ui/theme';
+
+const NOTIF_TYPES = [
+  ['notif_payment', 'calendar-alert', 'Pagos próximos', 'Pagos puntuales que se acercan'],
+  ['notif_recurring', 'calendar-sync', 'Gastos programados', 'Suscripciones y otros gastos que se repiten'],
+  ['notif_income', 'calendar-arrow-left', 'Ingresos previstos', 'Cobros programados'],
+  ['notif_pending', 'calendar-question', 'Movimientos pendientes', 'Si llega la fecha y no lo has confirmado'],
+  ['notif_budget_warn', 'gauge', 'Presupuesto casi agotado', 'Al llegar al 80 %'],
+  ['notif_budget_over', 'gauge-full', 'Presupuesto superado', 'Al pasarte del límite'],
+  ['notif_goals', 'piggy-bank-outline', 'Objetivos de ahorro', 'Fecha límite cercana u objetivo conseguido'],
+] as const;
+
+type BoolKey = 'hide_balances' | 'glow' | 'widget_show_amounts' | (typeof NOTIF_TYPES)[number][0];
 
 function Row({ icon, title, detail, onPress, color, right }: {
   icon: string; title: string; detail?: string; onPress?: () => void; color?: string; right?: React.ReactNode;
@@ -33,10 +48,35 @@ export default function Settings() {
   const dialog = useDialog();
   const accent = useAccent();
   const s = data.settings;
-  const sw = (value: boolean, key: 'hide_balances' | 'glow') => (
-    <Switch value={value} onValueChange={(v) => { mutate((db) => saveSetting(db, key, v)); }}
+  const toggle = (label: string, value: boolean, onChange: (v: boolean) => void) => (
+    <Switch value={value} accessibilityLabel={label} onValueChange={onChange}
       trackColor={{ true: accent, false: C.surface2 }} thumbColor="#fff" />
   );
+  const sw = (value: boolean, key: BoolKey, label: string) =>
+    toggle(label, value, (v) => { mutate((db) => saveSetting(db, key, v)); });
+
+  const [allowed, setAllowed] = useState(true);
+  useEffect(() => {
+    const check = () => { native?.notificationsAllowed().then(setAllowed); };
+    check();
+    const sub = AppState.addEventListener('change', check);
+    return () => sub.remove();
+  }, []);
+
+  const setNotifications = async (v: boolean) => {
+    if (!(await mutate((db) => saveSetting(db, 'notif_enabled', v))) || !v) return;
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 33)
+      await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS');
+    native?.sync();
+    setAllowed((await native?.notificationsAllowed()) ?? true);
+  };
+
+  const setLock = async (v: boolean) => {
+    // Tanto para activarlo (y no quedarte fuera) como para quitarlo hace falta tu biometría.
+    const r = await authenticate(v ? 'Activar el bloqueo de Buck Me' : 'Desactivar el bloqueo de Buck Me');
+    if (r !== 'ok') return dialog.alert('No se ha cambiado', AUTH_MESSAGES[r]);
+    mutate((db) => saveSetting(db, 'biometric_lock', v));
+  };
 
   const importBackup = () =>
     mutate(async (db) => {
@@ -44,7 +84,7 @@ export default function Settings() {
       if (json == null) return;
       const ok = await dialog.confirm({
         title: 'Restaurar copia', confirmLabel: 'Sustituir mis datos', destructive: true,
-        message: 'Todos los datos actuales de STACK se sustituirán por los de esta copia. Esta acción no se puede deshacer.',
+        message: 'Todos los datos actuales de Buck Me se sustituirán por los de esta copia. Esta acción no se puede deshacer.',
       });
       if (!ok) return;
       await restoreBackup(db, json);
@@ -76,8 +116,43 @@ export default function Settings() {
             ))}
           </View>
         </View>
-        <Row icon="blur" title="Efectos de brillo" detail="Resplandor en tarjetas y gráficos" right={sw(s.glow, 'glow')} />
-        <Row icon="eye-off-outline" title="Ocultar saldos" detail="Sustituye las cifras por puntos" right={sw(s.hide_balances, 'hide_balances')} />
+        <Row icon="blur" title="Efectos de brillo" detail="Resplandor en tarjetas y gráficos" right={sw(s.glow, 'glow', 'Efectos de brillo')} />
+        <Row icon="eye-off-outline" title="Ocultar saldos" detail="Sustituye las cifras por puntos" right={sw(s.hide_balances, 'hide_balances', 'Ocultar saldos')} />
+      </Card>
+
+      <Section title="Seguridad" />
+      <Card>
+        <Row icon="fingerprint" title="Bloqueo biométrico" detail="Pide huella o rostro al abrir y al volver a la app"
+          right={toggle('Bloqueo biométrico', s.biometric_lock, (v) => { setLock(v); })} />
+      </Card>
+
+      <Section title="Notificaciones" />
+      <Card style={{ gap: 18 }}>
+        <Row icon="bell-outline" title="Activar notificaciones" detail="Se generan en tu móvil, sin Internet y sin importes"
+          right={toggle('Activar notificaciones', s.notif_enabled, (v) => { setNotifications(v); })} />
+        {s.notif_enabled && !allowed && (
+          <Row icon="bell-off-outline" title="Android las tiene bloqueadas" detail="Toca para permitirlas en los ajustes" color={C.amber}
+            onPress={() => { native?.openSettings('notifications'); }} />
+        )}
+        {s.notif_enabled && NOTIF_TYPES.map(([key, icon, title, detail]) => (
+          <Row key={key} icon={icon} title={title} detail={detail} right={sw(s[key], key, title)} />
+        ))}
+        {s.notif_enabled && (
+          <>
+            <Select label="Avisar con antelación" value={s.notif_lead_days} onChange={(v) => { mutate((db) => saveSetting(db, 'notif_lead_days', v)); }}
+              options={LEAD_DAYS.map((d) => ({ value: d, label: d === 0 ? 'El mismo día' : d === 1 ? '1 día antes' : `${d} días antes` }))} />
+            <Select label="Hora aproximada" value={s.notif_hour} onChange={(v) => { mutate((db) => saveSetting(db, 'notif_hour', v)); }}
+              options={NOTIF_HOURS.map((h) => ({ value: h, label: `${h}:00` }))} />
+            <Txt size={12} color={C.faint}>Android puede retrasar algunos avisos para ahorrar batería.</Txt>
+          </>
+        )}
+      </Card>
+
+      <Section title="Widgets" />
+      <Card style={{ gap: 12 }}>
+        <Row icon="widgets-outline" title="Mostrar importes en los widgets" detail={s.hide_balances ? 'Ahora mismo se ocultan porque tienes activado «Ocultar saldos»' : 'Desactivado, se ven como ••••'}
+          right={sw(s.widget_show_amounts, 'widget_show_amounts', 'Mostrar importes en los widgets')} />
+        <Txt size={12} color={C.faint}>Para añadirlos, mantén pulsado un hueco de la pantalla de inicio, toca Widgets y busca Buck Me.</Txt>
       </Card>
 
       <Section title="Organización" />
@@ -87,18 +162,18 @@ export default function Settings() {
 
       <Section title="Tus datos" />
       <Card style={{ gap: 18 }}>
-        <Row icon="database-export-outline" title="Exportar copia de seguridad" detail="Todo STACK en un archivo JSON"
-          onPress={() => { mutate(async (db) => shareText(`stack-backup-${today}.json`, await buildBackup(db), 'application/json')); }} />
+        <Row icon="database-export-outline" title="Exportar copia de seguridad" detail="Todo Buck Me en un archivo JSON"
+          onPress={() => { mutate(async (db) => shareText(`buckme-backup-${today}.json`, await buildBackup(db), 'application/json')); }} />
         <Row icon="database-import-outline" title="Importar copia de seguridad" detail="Restaura un JSON exportado antes" onPress={() => { importBackup(); }} />
         <Row icon="file-delimited-outline" title="Exportar movimientos a CSV" detail="Para Excel o Google Sheets"
-          onPress={() => { mutate(() => shareText(`stack-movimientos-${today}.csv`, buildCsv(data), 'text/csv')); }} />
+          onPress={() => { mutate(() => shareText(`buckme-movimientos-${today}.csv`, buildCsv(data), 'text/csv')); }} />
       </Card>
 
       <Section title="Zona de peligro" />
       <Card style={{ borderColor: C.red + '44' }}>
         <Row icon="trash-can-outline" title="Eliminar todos los datos" color={C.red} onPress={wipe} />
       </Card>
-      <Txt size={12} color={C.faint} center>STACK 1.0.0 · Tus datos solo se guardan en este dispositivo</Txt>
+      <Txt size={12} color={C.faint} center>Buck Me 1.1.0 · Tus datos solo se guardan en este dispositivo</Txt>
     </Page>
   );
 }

@@ -3,10 +3,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
-  Animated, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleProp, Text, TextInput,
+  Animated, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleProp, Text, TextInput,
   TextInputProps, TextStyle, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocked } from './lockState';
 import { C, F, SWATCHES } from './theme';
 
 export const AccentCtx = createContext('#8B3DFF');
@@ -94,14 +95,15 @@ export function goBack() {
 }
 
 /** Pantalla de pestaña, con título grande. */
-export function TabScreen({ title, subtitle, children, right }: {
-  title: string; subtitle?: string; children: React.ReactNode; right?: React.ReactNode;
+export function TabScreen({ title, subtitle, children, right, logo }: {
+  title: string; subtitle?: string; logo?: boolean; children: React.ReactNode; right?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 110, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {logo && <Image source={require('../../assets/logo.png')} style={{ width: 48, height: 48, borderRadius: 15 }} accessibilityLabel="Logo de Buck Me" />}
         <View style={{ flex: 1 }}>
           {subtitle && <Txt size={12} color={C.faint} weight="medium" style={{ letterSpacing: 2 }}>{subtitle.toUpperCase()}</Txt>}
           <Txt size={30} weight="bold">{title}</Txt>
@@ -213,8 +215,9 @@ export function AmountField({ label = 'Importe', value, onChange, symbol, color 
 
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  const locked = useLocked();
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible && !locked} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000B' }} onPress={onClose} accessibilityLabel="Cerrar" />
         <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: C.border, maxHeight: '82%', paddingBottom: insets.bottom + 14 }}>
