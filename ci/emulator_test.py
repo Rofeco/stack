@@ -138,6 +138,10 @@ x = wait_for('Buck Me está bloqueada', 90)
 shot('01-sin-biometria')
 def texts(x): return ' | '.join(t for t in re.findall(r'(?:text|content-desc)="([^"]+)"', x or ''))[:900]
 check('Arranca en la pantalla de bloqueo', x, texts(ui()))
+if not x:
+    print(sh('logcat -d -b crash')[-9000:])
+    print('\n'.join(l for l in sh('logcat -d').splitlines() if re.search(r'ReactNative|AndroidRuntime|FATAL|stackfinance', l))[-6000:], flush=True)
+    sys.exit(1)
 time.sleep(4); x = ui()
 print('   pantalla:', texts(x), flush=True)
 check('Sin biometría: avisa de que hay que configurarla en Android', 'ajustes de Android' in x)
