@@ -4,7 +4,8 @@ import { savePlan } from '../../src/data/repo';
 import { centsToInput, parseCents } from '../../src/domain/money';
 import type { PlanKind } from '../../src/domain/types';
 import { useDialog } from '../../src/ui/dialog';
-import { AmountField, Button, Field, goBack, Missing, Page, Select } from '../../src/ui/kit';
+import { AmountField, Button, Field, goBack, Missing, Page, Select, Txt } from '../../src/ui/kit';
+import { C } from '../../src/ui/theme';
 import { useMoney } from '../../src/ui/money';
 import { DateField } from '../../src/ui/pickers';
 import { PLAN_KINDS } from '../../src/ui/plans';
@@ -47,9 +48,11 @@ export default function PlanForm() {
       <Select label="Tipo de ocasión" value={kind} onChange={setKind} options={PLAN_KINDS} />
       <DateField label="Fecha de inicio" value={start} onChange={(v) => { setStart(v); if (end < v) setEnd(v); }} />
       <DateField label="Fecha de finalización" value={end} onChange={setEnd} min={start} />
-      <AmountField label="Presupuesto máximo (opcional)" value={budget} onChange={setBudget} symbol={symbol} />
+      <Txt size={13} color={C.dim} style={{ lineHeight: 19 }}>El total no lo tienes que poner tú: después añades los gastos uno a uno y se suma solo.</Txt>
       <Field label="Descripción (opcional)" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="De qué va el plan" />
       <Field label="Notas (opcional)" value={notes} onChangeText={setNotes} multiline maxLength={2000} placeholder="Reservas, direcciones, cosas que no olvidar…" />
+      <AmountField label="Tope de gasto (opcional)" value={budget} onChange={setBudget} symbol={symbol} />
+      <Txt size={12} color={C.faint} style={{ marginTop: -8 }}>Solo si quieres que te avise cuando los gastos previstos pasen de una cifra.</Txt>
       <Button label={p ? 'Guardar cambios' : 'Crear plan'} icon="check" onPress={save} />
     </Page>
   );

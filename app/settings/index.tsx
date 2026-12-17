@@ -173,7 +173,7 @@ export default function Settings() {
       <Card style={{ borderColor: C.red + '44' }}>
         <Row icon="trash-can-outline" title="Eliminar todos los datos" color={C.red} onPress={wipe} />
       </Card>
-      <Txt size={12} color={C.faint} center>Buck Me 1.2.0 · Tus datos solo se guardan en este dispositivo</Txt>
+      <Txt size={12} color={C.faint} center>Buck Me 1.3.0 · Tus datos solo se guardan en este dispositivo</Txt>
     </Page>
   );
 }

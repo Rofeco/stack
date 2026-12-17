@@ -51,6 +51,19 @@ def home():
 def finger(n=1):
     adb('emu', 'finger', 'touch', str(n)); time.sleep(0.6); adb('emu', 'finger', 'remove')
 
+def humo_se_mueve(name, box):
+    """Dos capturas separadas 7 s: en una zona sin contenido, los píxeles tienen que cambiar."""
+    try:
+        from PIL import Image, ImageChops, ImageStat
+    except ImportError:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'], check=True)
+        from PIL import Image, ImageChops, ImageStat
+    shot('humo-a'); time.sleep(7); shot('humo-b')
+    a, b = [Image.open(f'{OUT}/humo-{k}.png').convert('L').crop(box) for k in 'ab']
+    diff = ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
+    check(f'Fondo animado en {name}', diff > 0.4, f'cambio medio {diff:.2f}')
+    check(f'Fondo oscuro en {name}', ImageStat.Stat(b).mean[0] < 75, f'brillo medio {ImageStat.Stat(b).mean[0]:.1f}')
+
 today = datetime.datetime.now(ZoneInfo('Europe/Madrid')).date()
 d = lambda n: (today + datetime.timedelta(days=n)).isoformat()
 
@@ -100,7 +113,7 @@ write_data(old_data)
 before = sh(f'cat /data/data/{PKG}/files/stack-data.json')
 adb('install', '-r', sys.argv[1], check=True)
 pk = sh(f'dumpsys package {PKG}')
-check('La 1.2.0 se instala encima de la 1.1.0', 'versionName=1.2.0' in pk)
+check('La 1.3.0 se instala encima de la 1.1.0', 'versionName=1.3.0' in pk)
 check('La actualización conserva el archivo de datos intacto', 'Cuenta antigua' in before and sh(f'cat /data/data/{PKG}/files/stack-data.json') == before)
 check('Sin permiso de Internet', 'android.permission.INTERNET' not in pk)
 sh('cmd connectivity airplane-mode enable')
@@ -129,7 +142,7 @@ data = {
 }
 write_data(data)
 sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
-SECRETS = ['SALDO TOTAL', 'Banco prueba', 'Cena', '1.234']
+SECRETS = ['Saldo total', 'Banco prueba', 'Cena', '1.234']
 def hidden(x): return x is not None and not any(s.lower() in x.lower() for s in SECRETS)
 
 print('== 1. Sin biometría configurada', flush=True)
@@ -146,6 +159,7 @@ time.sleep(4); x = ui()
 print('   pantalla:', texts(x), flush=True)
 check('Sin biometría: avisa de que hay que configurarla en Android', 'ajustes de Android' in x)
 check('Sin biometría: no se ve ningún dato', hidden(x))
+humo_se_mueve('la pantalla de bloqueo', (0, 150, 1080, 520))
 tap_text('Desbloquear'); time.sleep(3)
 check('Sin biometría: pulsar Desbloquear no da acceso', hidden(ui()))
 home()
@@ -239,7 +253,7 @@ def locked_now(label, shotname=None):
 def unlock():
     for _ in range(5):
         x = ui()
-        if 'SALDO TOTAL' in x: return x
+        if 'Saldo total' in x: return x
         if 'Desbloquear Buck Me' not in x:
             tap_text('Desbloquear'); time.sleep(2)
         finger(1); time.sleep(4)
@@ -255,20 +269,21 @@ if not tap_text('Cancelar'): sh('input keyevent 4')
 time.sleep(3)
 check('Cancelar la autenticación la deja bloqueada', hidden(ui()))
 x = unlock(); shot('06-desbloqueada')
-check('La huella correcta abre el dashboard', 'SALDO TOTAL' in x)
+check('La huella correcta abre el dashboard', 'Saldo total' in x)
 home(); launch(); time.sleep(3)
 locked_now('Al volver de la pantalla de inicio está bloqueada', '07-vuelta')
 x = unlock()
-check('Se vuelve a desbloquear con la huella', 'SALDO TOTAL' in x)
+check('Se vuelve a desbloquear con la huella', 'Saldo total' in x)
 sh('am start -a android.settings.SETTINGS'); time.sleep(5)
 launch(); time.sleep(3)
 locked_now('Al volver desde otra app está bloqueada')
 x = unlock()
-check('Desbloqueo tras cambiar de app', 'SALDO TOTAL' in x)
+check('Desbloqueo tras cambiar de app', 'Saldo total' in x)
 
 print('== 5. Ajustes dentro de la app', flush=True)
 check('Se abre Configuración', tap_text('Configuración') and wait_for('Bloqueo biométrico', 15))
 shot('08-ajustes')
+humo_se_mueve('Configuración', (0, 300, 40, 2100))
 check('Están las secciones de notificaciones y widgets', 'Activar notificaciones' in ui())
 sh('input swipe 500 1800 500 700 400'); time.sleep(2)
 check('Interruptor de importes del widget', 'Mostrar importes en los widgets' in ui())
@@ -300,6 +315,9 @@ def press(label, scroll=4):
 
 sh('input keyevent 4'); time.sleep(2)
 check('Se empieza en Home', current() == 'Home', current())
+x = ui(); shot('09b-home-tarjeta')
+check('Home: la tarjeta muestra «Saldo total» y la cifra', 'Saldo total' in x and '1.529,56' in x)
+humo_se_mueve('Home', (0, 300, 40, 2000))
 for t in TABS[1:]:
     left(); check(f'Deslizar a la izquierda lleva a {t}', current() == t, current())
 left(); check('En la última pantalla no hay más', current() == 'Analytics', current())
@@ -362,7 +380,7 @@ check('Se abre con los planes guardados', open_app())
 tap_last('Plans'); time.sleep(2)
 x = ui(); shot('10-planes')
 check('La lista muestra los planes con estado', all(t in x for t in ['Valencia', 'Cumple', 'En curso', 'Finalizado']))
-check('La tarjeta muestra máximo y estimado', '200,00' in x)
+check('La tarjeta muestra tope y estimado', '200,00' in x)
 tap_last('Finalizados'); x = ui()
 check('Filtro Finalizados', 'Cumple' in x and 'Valencia' not in x)
 tap_last('En curso' if False else 'Todos')
@@ -384,7 +402,7 @@ check('Se crea exactamente un movimiento', len(s['transactions']) == tx0 + 1, st
 check('El gasto queda realizado y vinculado, con 35 €', i1['done'] == 1 and i1['real_cents'] == 3500 and i1['transaction_id'], str(i1))
 check('El saldo baja exactamente 35 €', balance(s) == bal0 - 3500)
 x = ui(); shot('13-plan-realizado')
-check('El resumen se recalcula', '4 pendientes' in x and '1 realizado' in x and 'Has ahorrado' in x)
+check('El resumen se recalcula', '4 pendientes' in x and '1 realizado' in x and 'menos de lo previsto' in x)
 check('Se reabre el gasto ya registrado', press('Realizado: Transporte') and 'Vinculado a un movimiento real' in ui())
 press('Guardar cambios')
 check('Guardar otra vez no duplica el movimiento', len(device_data()['transactions']) == tx0 + 1)
@@ -392,11 +410,74 @@ sh('input keyevent 4'); time.sleep(2)
 sh('input swipe 540 700 540 2000 300'); time.sleep(1)
 tap_last('Plans'); time.sleep(1)
 press('Cumple', 1); x = ui(); shot('14-aviso-presupuesto')
-check('Advertencia cuando lo estimado supera el máximo', 'Lo estimado supera tu máximo' in x)
+check('Advertencia cuando lo estimado supera el máximo', 'Lo estimado supera tu tope' in x)
 sh(f'am force-stop {PKG}')
 check('Se reabre la app tras cerrarla del todo', open_app())
 tap_last('Plans'); time.sleep(2); press('Valencia', 0); x = ui()
 check('Los planes persisten tras reiniciar', '4 pendientes' in x and '1 realizado' in x)
+
+print('== 8. Desglose de un plan, creado a mano en la app', flush=True)
+def fields():
+    return [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+def hide_keyboard():
+    if 'mInputShown=true' in sh('dumpsys input_method'): sh('input keyevent 4'); time.sleep(2)
+def type_in(i, text, clear=False):
+    f = fields()
+    if len(f) <= i: print('   sin campo', i, texts(ui())); return False
+    a, b, x2, y2 = f[i]['box']; sh(f'input tap {(a+x2)//2} {(b+y2)//2}'); time.sleep(1.5)
+    if clear: sh('input keyevent 123'); sh('input keyevent ' + ' '.join(['67'] * 12))
+    sh('input text ' + text.replace(' ', '%s')); time.sleep(1.2)
+    hide_keyboard(); return True
+def add(name, amount, cat=None, new=None):
+    ok = press('Añadir gasto', 0) and type_in(0, name) and type_in(1, amount)
+    if cat: ok = ok and press(cat)
+    if new:
+        ok = ok and press('Nueva categoría') and type_in(2, new) and press('Crear categoría')
+    ok = ok and press('Guardar gasto', 6)
+    time.sleep(1.5); return ok
+def trip():
+    s = device_data()
+    return s, sorted([i for i in s['plan_items'] if i['plan_id'] == 3], key=lambda i: i['position'])
+s = device_data()
+s['plans'].append(plan(3, 'Escapada', d(0), d(3), None))
+sh(f'am force-stop {PKG}'); write_data(s)
+bal1, tx1 = balance(s), len(s['transactions'])
+check('Se abre con un plan vacío', open_app())
+tap_last('Plans'); time.sleep(2); press('Escapada', 2); x = ui(); shot('15-plan-vacio')
+check('El botón Añadir gasto se ve sin hacer scroll', 'Añadir gasto' in x and 'Todavía no has apuntado' in x)
+check('Gasto 1, creando una categoría propia', add('Ida', '10', new='Gasolina'))
+s, it = trip()
+g = [c for c in s['categories'] if c['name'] == 'Gasolina']
+check('La categoría propia se guarda y se asigna', g and len(it) == 1 and it[0]['category_id'] == g[0]['id'], str(it))
+check('Gasto 2', add('Vuelta', '10'))
+check('Gasto 3', add('Cena', '40', cat='Comida'))
+check('Gasto 4', add('Museo', '20', cat='Ocio'))
+check('Gasto 5', add('Regalos', '15'))
+check('Gasto 6, con la categoría sugerida Alojamiento', add('Hotel', '50', cat='Alojamiento'))
+s, it = trip(); x = ui(); shot('16-plan-145')
+check('Se guardan los seis gastos por separado', [i['concept'] for i in it] == ['Ida', 'Vuelta', 'Cena', 'Museo', 'Regalos', 'Hotel'], str(it))
+check('El total del plan se calcula solo: 145 €', '145,00' in x and '6 pendientes' in x, texts(x))
+check('Alojamiento existe como categoría', any(c['name'] == 'Alojamiento' for c in s['categories']))
+ok = press('Editar Cena', 2) and type_in(1, '35', clear=True) and press('Guardar cambios', 6)
+time.sleep(1.5); s, it = trip(); x = ui()
+check('Editar 40 → 35 baja el total a 140 €', ok and sum(i['estimated_cents'] for i in it) == 14000 and '140,00' in x, texts(x))
+ok = press('Editar Regalos', 3) and press('Eliminar gasto', 6) and press('Eliminar', 0)
+time.sleep(1.5); s, it = trip(); x = ui()
+check('Eliminar un gasto de 15 € deja el total en 125 €', ok and len(it) == 5 and sum(i['estimated_cents'] for i in it) == 12500)
+sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
+ok = press('Editar Museo', 3) and type_in(2, '17') and press('Guardar cambios', 6)
+time.sleep(1.5); s, it = trip()
+m = [i for i in it if i['concept'] == 'Museo'][0]
+check('Poner el importe real desde el propio gasto lo marca como realizado', ok and m['done'] == 1 and m['real_cents'] == 1700, str(m))
+sh('input swipe 540 700 540 2000 300'); sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
+ok = press('Cambiar orden', 0) and press('Bajar Ida', 2)
+time.sleep(1.5); s, it = trip()
+check('Se pueden reordenar los gastos', ok and [i['concept'] for i in it][:2] == ['Vuelta', 'Ida'], str([i['concept'] for i in it]))
+check('Nada de esto toca el saldo ni crea movimientos', balance(s) == bal1 and len(s['transactions']) == tx1)
+sh(f'am force-stop {PKG}')
+check('Se reabre tras montar el plan', open_app())
+tap_last('Plans'); time.sleep(2); press('Escapada', 2); x = ui(); shot('17-plan-persistido')
+check('El desglose sigue completo tras cerrar la app', '5 gastos' in x and '125,00' in x, texts(x))
 
 crash = sh(f'logcat -d -b crash')
 open(f'{OUT}/crash.txt', 'w').write(crash)

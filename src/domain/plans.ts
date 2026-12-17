@@ -34,6 +34,19 @@ export function planSummary(p: Plan, all: PlanItem[]) {
   };
 }
 
+/** Lo estimado y lo pagado en cada categoría, de mayor a menor estimación. */
+export function byCategory(items: PlanItem[]) {
+  const map = new Map<number, { category_id: number; estimated: number; spent: number; count: number }>();
+  for (const i of items) {
+    const g = map.get(i.category_id) ?? { category_id: i.category_id, estimated: 0, spent: 0, count: 0 };
+    g.estimated += i.estimated_cents;
+    g.spent += i.done ? i.real_cents ?? 0 : 0;
+    g.count++;
+    map.set(i.category_id, g);
+  }
+  return [...map.values()].sort((a, b) => b.estimated - a.estimated || a.category_id - b.category_id);
+}
+
 export type PlanSort = 'date' | 'budget' | 'name';
 
 export function sortPlans(plans: Plan[], by: PlanSort): Plan[] {

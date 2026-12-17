@@ -13,6 +13,7 @@ import type { Snapshot } from '../domain/types';
 import { syncNative } from '../native';
 import { useDialog } from './dialog';
 import { Button, Txt } from './kit';
+import { SmokeBg } from './smoke';
 import { C } from './theme';
 
 interface Store {
@@ -100,6 +101,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   if (error)
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center', padding: 32, gap: 16 }}>
+        <SmokeBg />
         <Txt size={20} weight="bold" center>No se han podido cargar tus datos</Txt>
         <Txt color={C.dim} center>{error}</Txt>
         <Button label="Reintentar" onPress={load} color="#8B3DFF" />
@@ -109,6 +111,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   if (!value)
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}>
+        <SmokeBg />
         <ActivityIndicator color="#8B3DFF" size="large" />
       </View>
     );

@@ -84,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.2.0-build.${{ github.run_number }}" dist-apk/BuckMe.apk \
+          gh release create "v1.3.0-build.${{ github.run_number }}" dist-apk/BuckMe.apk \
             --target "${{ github.sha }}" \
-            --title "Buck Me 1.2.0 (build ${{ github.run_number }})" \
+            --title "Buck Me 1.3.0 (build ${{ github.run_number }})" \
             --notes "APK de Buck Me para Android."

@@ -62,14 +62,16 @@ export default function Plans() {
                 </View>
                 <Progress ratio={base > 0 ? s.spent / base : 0} color={over ? C.red : k.color} />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {([['Máximo', p.budget_cents], ['Estimado', s.estimated], ['Gastado', s.spent]] as const).map(([label, v]) => (
+                  {([['Estimado', s.estimated], ['Gastado', s.spent], ['Tope', p.budget_cents]] as const).map(([label, v]) => (
                     <View key={label} style={{ flex: 1, gap: 2 }}>
                       <Txt size={11} color={C.dim}>{label}</Txt>
                       {v === null ? <Txt size={14} color={C.faint}>Sin límite</Txt> : <Money cents={v} size={14} fit color={label === 'Gastado' && over ? C.red : C.text} />}
                     </View>
                   ))}
                 </View>
-                {s.estimateOverBudget > 0 && <Txt size={12} color={C.amber}>⚠ Lo estimado supera el presupuesto máximo</Txt>}
+                <Txt size={12} color={s.estimateOverBudget > 0 ? C.amber : C.faint}>
+                  {s.items.length === 0 ? 'Sin gastos apuntados' : `${s.items.length} ${s.items.length === 1 ? 'gasto' : 'gastos'}`}{s.estimateOverBudget > 0 ? ' · ⚠ Lo estimado supera tu tope' : ''}
+                </Txt>
               </Card>
             );
           })}

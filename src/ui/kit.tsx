@@ -1,13 +1,14 @@
 /** Componentes base reutilizables. */
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleProp, Text, TextInput,
   TextInputProps, TextStyle, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocked } from './lockState';
+import { SmokeBg } from './smoke';
 import { C, F, SWATCHES } from './theme';
 
 export const AccentCtx = createContext('#8B3DFF');
@@ -72,10 +73,16 @@ export function Button({ label, onPress, variant = 'solid', color, icon, disable
 }
 
 /** Pantalla secundaria con cabecera y botón de volver. */
-export function Page({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+export function Page({ title, children, right, footer }: { title: string; children: React.ReactNode; right?: React.ReactNode; footer?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
+      <SmokeBg active={focused} />
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 14, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconButton icon="arrow-left" label="Volver" onPress={goBack} />
         <Txt size={20} weight="bold" style={{ flex: 1 }} lines={1}>{title}</Txt>
@@ -85,6 +92,11 @@ export function Page({ title, children, right }: { title: string; children: Reac
         contentContainerStyle={{ padding: 18, paddingTop: 8, gap: 16, paddingBottom: insets.bottom + 40, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         {children}
       </ScrollView>
+      {footer && (
+        <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 12, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+          {footer}
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -100,7 +112,7 @@ export function TabScreen({ title, subtitle, children, right, logo }: {
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} keyboardShouldPersistTaps="handled"
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 110, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {logo && <Image source={require('../../assets/logo.png')} style={{ width: 48, height: 48, borderRadius: 15 }} accessibilityLabel="Logo de Buck Me" />}
@@ -218,14 +230,14 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const locked = useLocked();
   return (
     <Modal visible={visible && !locked} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000B' }} onPress={onClose} accessibilityLabel="Cerrar" />
         <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: C.border, maxHeight: '82%', paddingBottom: insets.bottom + 14 }}>
           <View style={{ alignSelf: 'center', width: 38, height: 4, borderRadius: 4, backgroundColor: C.border, marginTop: 10 }} />
           <Txt size={18} weight="bold" style={{ padding: 18, paddingBottom: 10 }}>{title}</Txt>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 14, gap: 6, paddingBottom: 6 }}>{children}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, gap: 6, paddingBottom: 6 }}>{children}</ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -349,12 +349,14 @@ export function saveCategory(db: DB, i: { name: string; kind: FlowType; icon: st
     check(name, 'Ponle un nombre a la categoría.');
     check(!s.categories.some((c) => c.kind === i.kind && c.id !== id && c.name.toLocaleLowerCase() === name.toLocaleLowerCase()), 'Ya existe una categoría con ese nombre.');
     if (id == null) {
-      s.categories.push({ id: newId(s.categories), name, kind: i.kind, icon: i.icon, color: i.color, archived: 0 });
-      return;
+      const id = newId(s.categories);
+      s.categories.push({ id, name, kind: i.kind, icon: i.icon, color: i.color, archived: 0 });
+      return id;
     }
     const c = s.categories.find((x) => x.id === id);
     check(c, 'Esta categoría ya no existe.');
     Object.assign(c, { name, icon: i.icon, color: i.color });
+    return id;
   });
 }
 
@@ -456,6 +458,8 @@ export function deletePlan(db: DB, id: number) {
 
 export interface PlanItemInput {
   concept: string; category_id: number | null; estimated_cents: number; date: string | null; notes: string;
+  /** Importe pagado. Si se indica, el gasto queda realizado en el mismo guardado. */
+  real_cents?: number | null;
 }
 
 export function savePlanItem(db: DB, planId: number, input: PlanItemInput, id?: number) {
@@ -467,15 +471,29 @@ export function savePlanItem(db: DB, planId: number, input: PlanItemInput, id?: 
     check(input.date === null || isValidDate(input.date), 'La fecha prevista no es válida.');
     const c = getCategory(s, input.category_id, 'expense');
     const fields = { concept, category_id: c.id, estimated_cents: input.estimated_cents, date: input.date, notes: input.notes.trim() };
+    let item: PlanItem;
     if (id == null) {
       const position = s.plan_items.reduce((m, i) => (i.plan_id === planId ? Math.max(m, i.position + 1) : m), 0);
-      const item: PlanItem = { id: newId(s.plan_items), plan_id: planId, ...fields, real_cents: null, done: 0, position, transaction_id: null, tx_owned: 0 };
+      item = { id: newId(s.plan_items), plan_id: planId, ...fields, real_cents: null, done: 0, position, transaction_id: null, tx_owned: 0 };
       s.plan_items.push(item);
-      return item.id;
+    } else {
+      item = Object.assign(getItem(s, id), fields);
     }
-    Object.assign(getItem(s, id), fields);
-    return id;
+    if (input.real_cents != null) setReal(s, item, input.real_cents);
+    return item.id;
   });
+}
+
+/** Fija el importe pagado. Si hay un movimiento vinculado, se corrige ese mismo movimiento. */
+function setReal(s: Snapshot, item: PlanItem, realCents: number) {
+  check(Number.isSafeInteger(realCents) && realCents >= 0 && realCents <= MAX_CENTS, 'El importe real no es válido.');
+  const t = s.transactions.find((x) => x.id === item.transaction_id);
+  if (t && t.amount_cents !== realCents) {
+    check(validAmount(realCents), 'Este gasto tiene un movimiento vinculado, así que el importe debe ser mayor que cero.');
+    assertTxAccountsActive(s, t);
+    t.amount_cents = realCents;
+  }
+  Object.assign(item, { done: 1, real_cents: realCents });
 }
 
 /** Borra el concepto. Si tenía un movimiento real vinculado, el movimiento se conserva. */
@@ -514,12 +532,6 @@ export function completePlanItem(db: DB, id: number, realCents: number, link: Pl
     check(Number.isSafeInteger(realCents) && realCents >= 0 && realCents <= MAX_CENTS, 'El importe real no es válido.');
     if (item.transaction_id !== null) {
       check(link.mode === 'none', 'Este gasto ya está registrado como movimiento. No se ha creado otro.');
-      const t = s.transactions.find((x) => x.id === item.transaction_id)!;
-      if (t.amount_cents !== realCents) {
-        check(validAmount(realCents), 'Este gasto tiene un movimiento vinculado, así que el importe debe ser mayor que cero.');
-        assertTxAccountsActive(s, t);
-        t.amount_cents = realCents;
-      }
     } else if (link.mode === 'new') {
       check(validAmount(realCents), 'Para registrarlo como movimiento, el importe debe ser mayor que cero.');
       const v = validateTx(s, {
@@ -539,7 +551,7 @@ export function completePlanItem(db: DB, id: number, realCents: number, link: Pl
       Object.assign(item, { transaction_id: t.id, tx_owned: 0 });
       realCents = t.amount_cents;
     }
-    Object.assign(item, { done: 1, real_cents: realCents });
+    setReal(s, item, realCents);
   });
 }
 

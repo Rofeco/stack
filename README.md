@@ -76,6 +76,12 @@ assets/             Icono provisional y splash
 - Pruebas en un Android 14 emulado: `ci/emulator_test.py` (se ejecutan en GitHub Actions al hacer push a la rama `buckme`).
 - El paquete (`com.stackfinance.app`) y los nombres de los archivos de datos se conservan para que la app se actualice encima de la 1.0.0.
 
+## Novedades de la 1.3.0
+
+- Planes de gasto con desglose: se añaden gastos uno a uno desde el propio plan, con categorías propias.
+- Fondo de humo oscuro animado en todas las pantallas.
+- El saldo total de Home se muestra en una tarjeta morada.
+
 ## Novedades de la 1.2.0
 
 - Navegación entre las pantallas principales deslizando en horizontal.

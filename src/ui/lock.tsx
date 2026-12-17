@@ -7,6 +7,7 @@ import { AUTH_MESSAGES, authenticate, authRunning, type AuthResult } from './bio
 import { Button, Txt } from './kit';
 import { setLocked, useLocked } from './lockState';
 import { useStore } from './store';
+import { SmokeBg } from './smoke';
 import { C } from './theme';
 
 export function LockGate({ children }: { children: React.ReactNode }) {
@@ -96,6 +97,7 @@ export function LockGate({ children }: { children: React.ReactNode }) {
           {children}
         </View>
       )}
+      {locked && <SmokeBg />}
       {locked && (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 18 }}>
           <Image source={require('../../assets/logo.png')} style={{ width: 132, height: 132, borderRadius: 38 }} />

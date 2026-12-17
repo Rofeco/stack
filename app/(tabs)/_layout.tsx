@@ -1,11 +1,12 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { TopTabs } from 'expo-router/js-top-tabs';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconBadge, Press, Sheet, Txt, useAccent } from '../../src/ui/kit';
 import { useStore } from '../../src/ui/store';
 import { useLocked } from '../../src/ui/lockState';
+import { SmokeBg } from '../../src/ui/smoke';
 import { useSwipeEnabled } from '../../src/ui/swipe';
 import { C } from '../../src/ui/theme';
 
@@ -82,10 +83,18 @@ export default function TabsLayout() {
   const swipe = useSwipeEnabled();
   const locked = useLocked();
   const lockOn = useStore().data.settings.biometric_lock;
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   return (
     // El orden de las pantallas es el de la barra: deslizar a la izquierda avanza.
-    <TopTabs tabBarPosition="bottom" tabBar={(p: any) => <TabBar {...p} />}
-      screenOptions={{ swipeEnabled: swipe && !(locked && lockOn), lazy: false, sceneStyle: { backgroundColor: C.bg } }}>
+    <View style={{ flex: 1 }}>
+    {/* Un solo fondo para las seis pestañas: se queda quieto en su sitio al deslizar. */}
+    <SmokeBg active={focused} />
+    <TopTabs style={{ backgroundColor: 'transparent' }} tabBarPosition="bottom" tabBar={(p: any) => <TabBar {...p} />}
+      screenOptions={{ swipeEnabled: swipe && !(locked && lockOn), lazy: false, sceneStyle: { backgroundColor: 'transparent' } }}>
       <TopTabs.Screen name="index" />
       <TopTabs.Screen name="accounts" />
       <TopTabs.Screen name="activity" />
@@ -93,5 +102,6 @@ export default function TabsLayout() {
       <TopTabs.Screen name="plans" />
       <TopTabs.Screen name="analytics" />
     </TopTabs>
+    </View>
   );
 }

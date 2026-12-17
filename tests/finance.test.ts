@@ -570,3 +570,38 @@ test('planes: una categoría usada en un plan se archiva en vez de borrarse', as
   const { db, R } = await planSetup();
   assert.equal(await R.removeCategory(db, 2), 'archived');
 });
+
+test('planes: el ejemplo del viaje suma 145 € y se desglosa por categorías', async () => {
+  const { db, R, P } = await planSetup();
+  const plan = await R.savePlan(db, { name: 'Viaje', description: '', kind: 'trip', start_date: '2026-12-24', end_date: '2026-12-26', budget_cents: null, notes: '' });
+  const hotel = await R.saveCategory(db, { name: 'Alojamiento', kind: 'expense', icon: 'bed', color: '#fff' });
+  const rows = [['Ida', 2, 1000], ['Vuelta', 2, 1000], ['Comida', 1, 4000], ['Entrada', 3, 2000], ['Compras', 4, 1500], ['Hotel', hotel, 5000]] as const;
+  for (const [concept, category_id, c] of rows)
+    await R.savePlanItem(db, plan, { concept, category_id, estimated_cents: c, date: null, notes: '' });
+  const s = db.snapshot();
+  const p = s.plans.find((x) => x.id === plan)!;
+  const sum = P.planSummary(p, s.plan_items);
+  assert.equal(sum.estimated, 14500);
+  assert.equal(sum.items.length, 6);
+  assert.deepEqual(P.byCategory(sum.items).find((g) => g.category_id === 2), { category_id: 2, estimated: 2000, spent: 0, count: 2 });
+  assert.equal(P.byCategory(sum.items).reduce((a, g) => a + g.estimated, 0), 14500);
+});
+
+test('planes: se puede guardar un gasto ya pagado y corregirlo sin duplicar el movimiento', async () => {
+  const { db, R, plan, ids, sum, balance, link } = await planSetup();
+  const input = { concept: 'Comida', category_id: 2, estimated_cents: 4500, date: null, notes: '' };
+  await R.savePlanItem(db, plan, { ...input, real_cents: 4000 }, ids[2]);
+  assert.deepEqual([sum().spent, sum().done, balance()], [4000, 1, 100000]);
+  await R.completePlanItem(db, ids[0], 3500, link);
+  await R.savePlanItem(db, plan, { ...input, concept: 'Tren', estimated_cents: 4000, real_cents: 3000 }, ids[0]);
+  assert.equal(db.snapshot().transactions.length, 1);
+  assert.equal(balance(), 97000);
+});
+
+test('planes: no hay límite de gastos por plan', async () => {
+  const { db, R, plan, sum } = await planSetup();
+  for (let i = 0; i < 300; i++)
+    await R.savePlanItem(db, plan, { concept: 'x' + i, category_id: 2, estimated_cents: 100, date: null, notes: '' });
+  assert.equal(sum().items.length, 305);
+  assert.equal(sum().estimated, 50000);
+});

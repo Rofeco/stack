@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { saveSetting } from '../../src/data/repo';
 import { addDays, formatDay, formatMonth } from '../../src/domain/dates';
 import * as F from '../../src/domain/finance';
+import { BalanceCard } from '../../src/ui/balanceCard';
 import { AreaChart } from '../../src/ui/charts';
 import { Card, Empty, Icon, IconBadge, IconButton, Press, Progress, Section, TabScreen, Txt, useAccent } from '../../src/ui/kit';
 import { Money, TxRow } from '../../src/ui/money';
@@ -46,39 +46,10 @@ export default function Home() {
         <IconButton icon={hidden ? 'eye-off-outline' : 'eye-outline'} label={hidden ? 'Mostrar saldos' : 'Ocultar saldos'} onPress={() => mutate((db) => saveSetting(db, 'hide_balances', !hidden))} />
         <IconButton icon="cog-outline" label="Configuración" onPress={() => router.push('/settings')} />
       </>}>
-      <View style={[{ borderRadius: 28, backgroundColor: C.surface, borderWidth: 1, borderColor: accent + '55' },
-        data.settings.glow && { boxShadow: `0px 0px 34px ${accent}3D` }]}>
-        <View style={{ borderRadius: 27, overflow: 'hidden' }}>
-          <Svg style={{ position: 'absolute' }} width="100%" height="100%" pointerEvents="none">
-            <Defs>
-              <RadialGradient id="hero" cx="100%" cy="0%" r="110%">
-                <Stop offset="0" stopColor={accent} stopOpacity={0.55} />
-                <Stop offset="0.55" stopColor={accent} stopOpacity={0.12} />
-                <Stop offset="1" stopColor={accent} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#hero)" />
-          </Svg>
-          <View style={{ padding: 22, gap: 4 }}>
-            <Txt size={11} weight="medium" color={C.dim} style={{ letterSpacing: 2.5 }}>SALDO TOTAL</Txt>
-            <Money cents={t.total} size={44} weight="bold" fit />
-            <View style={{ flexDirection: 'row', marginTop: 16, gap: 12 }}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Txt size={11} color={C.dim}>Disponible</Txt>
-                <Money cents={t.available} size={18} color={t.available < 0 ? C.red : C.text} fit />
-              </View>
-              <View style={{ width: 1, backgroundColor: '#FFFFFF1A' }} />
-              <View style={{ flex: 1, gap: 3 }}>
-                <Txt size={11} color={C.dim}>Reservado</Txt>
-                <Money cents={t.reserved} size={18} fit />
-              </View>
-            </View>
-            {t.available < 0 && (
-              <Txt size={12} color={C.amber} style={{ marginTop: 10 }}>Has reservado más dinero del que tienes. Retira parte de algún objetivo.</Txt>
-            )}
-          </View>
-        </View>
-      </View>
+      <BalanceCard total={t.total} available={t.available} reserved={t.reserved} glow={data.settings.glow} />
+      {t.available < 0 && (
+        <Txt size={12} color={C.amber}>Has reservado más dinero del que tienes. Retira parte de algún objetivo.</Txt>
+      )}
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Card style={{ flex: 1, gap: 6 }}>
