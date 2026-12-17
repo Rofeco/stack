@@ -84,7 +84,8 @@ def notifications():
     for r in recs:
         if f'pkg={PKG}' not in r: continue
         t = re.search(r'tag=(\S+)', r)
-        if t: found[t.group(1).rstrip(':,')] = r
+        # ranker_group es la cabecera de agrupación que añade Android por su cuenta
+        if t and 'ranker_group' not in t.group(1): found[t.group(1).rstrip(':,')] = r
     return found
 
 adb('root'); time.sleep(4); adb('wait-for-device')
@@ -127,8 +128,10 @@ print('== 1. Sin biometría configurada', flush=True)
 launch()
 x = wait_for('Buck Me está bloqueada', 90)
 shot('01-sin-biometria')
-check('Arranca en la pantalla de bloqueo', x)
+def texts(x): return ' | '.join(t for t in re.findall(r'(?:text|content-desc)="([^"]+)"', x or ''))[:900]
+check('Arranca en la pantalla de bloqueo', x, texts(ui()))
 time.sleep(4); x = ui()
+print('   pantalla:', texts(x), flush=True)
 check('Sin biometría: avisa de que hay que configurarla en Android', 'ajustes de Android' in x)
 check('Sin biometría: no se ve ningún dato', hidden(x))
 tap_text('Desbloquear'); time.sleep(3)
