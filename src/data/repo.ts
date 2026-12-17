@@ -6,7 +6,7 @@ import { isValidDate, isValidTime, today } from '../domain/dates';
 import { accountBalances, nextOccurrence, reservedByAccount } from '../domain/finance';
 import { MAX_CENTS } from '../domain/money';
 import type {
-  Account, AccountType, Category, FlowType, Frequency, ScheduledTransaction, Settings, Snapshot, Transaction,
+  Account, AccountType, Category, FlowType, Frequency, Plan, PlanItem, ScheduledTransaction, Settings, Snapshot, Transaction,
 } from '../domain/types';
 import { emptySnapshot, type JsonStore as DB } from './store';
 
@@ -136,6 +136,12 @@ export function saveTransaction(db: DB, input: TxInput, id?: number) {
     };
     if (old) {
       Object.assign(old, fields);
+      // Si venía de un plan de gasto, el plan sigue al movimiento.
+      for (const item of s.plan_items)
+        if (item.transaction_id === old.id) {
+          if (old.type === 'expense') item.real_cents = old.amount_cents;
+          else Object.assign(item, { transaction_id: null, tx_owned: 0 });
+        }
       return old.id;
     }
     const t: Transaction = { id: newId(s.transactions), ...fields, scheduled_id: null, occurrence_date: null };
@@ -157,8 +163,15 @@ export function deleteTransaction(db: DB, id: number) {
         if (next) sch.next_index = next.index;
       }
     }
-    s.transactions = s.transactions.filter((t) => t.id !== id);
+    removeTx(s, id);
   });
+}
+
+function removeTx(s: Snapshot, id: number) {
+  s.transactions = s.transactions.filter((t) => t.id !== id);
+  // Los ids se pueden reutilizar: ningún gasto previsto debe seguir apuntando a uno borrado.
+  for (const item of s.plan_items)
+    if (item.transaction_id === id) Object.assign(item, { transaction_id: null, tx_owned: 0 });
 }
 
 /* ───────── Objetivos ───────── */
@@ -353,7 +366,7 @@ export function removeCategory(db: DB, id: number): Promise<'deleted' | 'archive
     check(s.categories.some((x) => x.kind === c.kind && !x.archived && x.id !== id), 'Debe quedar al menos una categoría activa de este tipo.');
     check(!s.scheduled.some((x) => x.category_id === id && x.active), 'Hay movimientos programados activos con esta categoría. Cámbialos primero.');
     s.budgets = s.budgets.filter((b) => b.category_id !== id);
-    if (s.transactions.some((t) => t.category_id === id) || s.scheduled.some((x) => x.category_id === id)) {
+    if (s.transactions.some((t) => t.category_id === id) || s.scheduled.some((x) => x.category_id === id) || s.plan_items.some((x) => x.category_id === id)) {
       c.archived = 1;
       return 'archived' as const;
     }
@@ -384,4 +397,161 @@ export async function wipeAll(db: DB) {
   await db.tx(reset);
   // Segundo guardado: así la copia de seguridad interna tampoco conserva lo borrado.
   await db.tx(reset);
+}
+
+/* ───────── Planes de gasto ───────── */
+
+export interface PlanInput {
+  name: string; description: string; kind: Plan['kind']; start_date: string; end_date: string;
+  budget_cents: number | null; notes: string;
+}
+
+function getPlan(s: Snapshot, id: number): Plan {
+  const p = s.plans.find((x) => x.id === id);
+  check(p, 'Este plan ya no existe.');
+  return p;
+}
+
+function getItem(s: Snapshot, id: number): PlanItem {
+  const i = s.plan_items.find((x) => x.id === id);
+  check(i, 'Este gasto previsto ya no existe.');
+  return i;
+}
+
+export function savePlan(db: DB, input: PlanInput, id?: number) {
+  return db.tx((s) => {
+    const name = input.name.trim();
+    check(name, 'Ponle un nombre al plan.');
+    check(isValidDate(input.start_date), 'Elige la fecha de inicio.');
+    check(isValidDate(input.end_date), 'Elige la fecha de finalización.');
+    check(input.end_date >= input.start_date, 'La fecha de finalización no puede ser anterior a la de inicio.');
+    check(input.budget_cents === null || validAmount(input.budget_cents), 'El presupuesto máximo debe ser mayor que cero. Déjalo vacío si no quieres poner uno.');
+    const fields = {
+      name, description: input.description.trim(), kind: input.kind, start_date: input.start_date,
+      end_date: input.end_date, budget_cents: input.budget_cents, notes: input.notes.trim(),
+    };
+    if (id == null) {
+      const p: Plan = { id: newId(s.plans), ...fields, status: 'auto', created_at: today() };
+      s.plans.push(p);
+      return p.id;
+    }
+    Object.assign(getPlan(s, id), fields);
+    return id;
+  });
+}
+
+export function setPlanStatus(db: DB, id: number, status: Plan['status']) {
+  return db.tx((s) => {
+    getPlan(s, id).status = status;
+  });
+}
+
+/** Borra el plan y su tabla. Los movimientos reales ya registrados se conservan. */
+export function deletePlan(db: DB, id: number) {
+  return db.tx((s) => {
+    s.plan_items = s.plan_items.filter((i) => i.plan_id !== id);
+    s.plans = s.plans.filter((p) => p.id !== id);
+  });
+}
+
+export interface PlanItemInput {
+  concept: string; category_id: number | null; estimated_cents: number; date: string | null; notes: string;
+}
+
+export function savePlanItem(db: DB, planId: number, input: PlanItemInput, id?: number) {
+  return db.tx((s) => {
+    getPlan(s, planId);
+    const concept = input.concept.trim();
+    check(concept, 'Escribe un concepto.');
+    check(validAmount(input.estimated_cents), 'Escribe una cantidad estimada mayor que cero.');
+    check(input.date === null || isValidDate(input.date), 'La fecha prevista no es válida.');
+    const c = getCategory(s, input.category_id, 'expense');
+    const fields = { concept, category_id: c.id, estimated_cents: input.estimated_cents, date: input.date, notes: input.notes.trim() };
+    if (id == null) {
+      const position = s.plan_items.reduce((m, i) => (i.plan_id === planId ? Math.max(m, i.position + 1) : m), 0);
+      const item: PlanItem = { id: newId(s.plan_items), plan_id: planId, ...fields, real_cents: null, done: 0, position, transaction_id: null, tx_owned: 0 };
+      s.plan_items.push(item);
+      return item.id;
+    }
+    Object.assign(getItem(s, id), fields);
+    return id;
+  });
+}
+
+/** Borra el concepto. Si tenía un movimiento real vinculado, el movimiento se conserva. */
+export function deletePlanItem(db: DB, id: number) {
+  return db.tx((s) => {
+    s.plan_items = s.plan_items.filter((i) => i.id !== id);
+  });
+}
+
+export function movePlanItem(db: DB, id: number, step: -1 | 1) {
+  return db.tx((s) => {
+    const item = getItem(s, id);
+    const list = s.plan_items.filter((i) => i.plan_id === item.plan_id).sort((a, b) => a.position - b.position || a.id - b.id);
+    const from = list.indexOf(item);
+    const to = from + step;
+    if (to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+    list.forEach((i, n) => {
+      i.position = n;
+    });
+  });
+}
+
+export type PlanItemLink =
+  | { mode: 'none' }
+  | { mode: 'new'; account_id: number | null; date: string; time: string }
+  | { mode: 'existing'; transaction_id: number | null };
+
+/**
+ * Marca un gasto como realizado (o corrige su importe real) y, si se pide, crea o vincula
+ * el movimiento real. Todo en un único guardado. Un gasto ya vinculado nunca crea otro.
+ */
+export function completePlanItem(db: DB, id: number, realCents: number, link: PlanItemLink) {
+  return db.tx((s) => {
+    const item = getItem(s, id);
+    check(Number.isSafeInteger(realCents) && realCents >= 0 && realCents <= MAX_CENTS, 'El importe real no es válido.');
+    if (item.transaction_id !== null) {
+      check(link.mode === 'none', 'Este gasto ya está registrado como movimiento. No se ha creado otro.');
+      const t = s.transactions.find((x) => x.id === item.transaction_id)!;
+      if (t.amount_cents !== realCents) {
+        check(validAmount(realCents), 'Este gasto tiene un movimiento vinculado, así que el importe debe ser mayor que cero.');
+        assertTxAccountsActive(s, t);
+        t.amount_cents = realCents;
+      }
+    } else if (link.mode === 'new') {
+      check(validAmount(realCents), 'Para registrarlo como movimiento, el importe debe ser mayor que cero.');
+      const v = validateTx(s, {
+        type: 'expense', amount_cents: realCents, concept: item.concept, category_id: item.category_id,
+        account_id: link.account_id, to_account_id: null, date: link.date, time: link.time, description: '',
+      });
+      const t: Transaction = {
+        id: newId(s.transactions), type: 'expense', amount_cents: realCents, ...v, date: link.date, time: link.time,
+        description: `Plan de gasto: ${getPlan(s, item.plan_id).name}`, scheduled_id: null, occurrence_date: null,
+      };
+      s.transactions.push(t);
+      Object.assign(item, { transaction_id: t.id, tx_owned: 1 });
+    } else if (link.mode === 'existing') {
+      const t = s.transactions.find((x) => x.id === link.transaction_id);
+      check(t && t.type === 'expense', 'Elige el movimiento que quieres vincular.');
+      check(!s.plan_items.some((x) => x.transaction_id === t.id), 'Ese movimiento ya está vinculado a otro gasto previsto.');
+      Object.assign(item, { transaction_id: t.id, tx_owned: 0 });
+      realCents = t.amount_cents;
+    }
+    Object.assign(item, { done: 1, real_cents: realCents });
+  });
+}
+
+/** Vuelve a dejarlo pendiente. Si el movimiento lo creó el plan, se elimina; si ya existía, solo se desvincula. */
+export function reopenPlanItem(db: DB, id: number) {
+  return db.tx((s) => {
+    const item = getItem(s, id);
+    const t = s.transactions.find((x) => x.id === item.transaction_id);
+    if (t && item.tx_owned) {
+      assertTxAccountsActive(s, t);
+      removeTx(s, t.id);
+    }
+    Object.assign(item, { done: 0, real_cents: null, transaction_id: null, tx_owned: 0 });
+  });
 }

@@ -437,3 +437,136 @@ test('importar una copia no cambia bloqueo, widget ni avisos de este móvil', as
   assert.equal(s.widget_show_amounts, false);
   assert.equal(s.notif_enabled, false);
 });
+
+/* ───────── Planes de gasto ───────── */
+
+async function planSetup() {
+  const { JsonStore } = await import('../src/data/store');
+  const R = await import('../src/data/repo');
+  const P = await import('../src/domain/plans');
+  const F = await import('../src/domain/finance');
+  const files = new Map<string, string>();
+  const io = {
+    exists: async (n: string) => files.has(n),
+    read: async (n: string) => files.get(n)!,
+    write: async (n: string, t: string) => void files.set(n, t),
+    move: async (a: string, b: string) => { files.set(b, files.get(a)!); files.delete(a); },
+    remove: async (n: string) => void files.delete(n),
+  };
+  const db = await JsonStore.open(io);
+  const acc = await R.saveAccount(db, { name: 'Banco', type: 'bank', initial_cents: 100000, color: '#fff', icon: 'bank' });
+  const plan = await R.savePlan(db, { name: 'Valencia', description: '', kind: 'trip', start_date: '2026-12-24', end_date: '2026-12-26', budget_cents: 20000, notes: '' });
+  const ids: number[] = [];
+  for (const [concept, cents] of [['Transporte', 4000], ['Hotel', 7000], ['Comida', 4500], ['Actividades', 2500], ['Compras', 2000]] as const)
+    ids.push(await R.savePlanItem(db, plan, { concept, category_id: 2, estimated_cents: cents, date: null, notes: '' }));
+  const sum = () => { const s = db.snapshot(); return P.planSummary(s.plans[0], s.plan_items); };
+  const balance = () => F.totals(db.snapshot()).total;
+  return { db, io, R, P, F, JsonStore, acc, plan, ids, sum, balance, link: { mode: 'new' as const, account_id: acc, date: '2026-01-10', time: '10:00' } };
+}
+
+test('planes: estimar no toca saldo, movimientos ni estadísticas', async () => {
+  const { db, F, sum, balance } = await planSetup();
+  assert.equal(sum().estimated, 20000);
+  assert.equal(sum().spent, 0);
+  assert.equal(balance(), 100000);
+  assert.equal(db.snapshot().transactions.length, 0);
+  assert.equal(F.flows(db.snapshot().transactions, '0000-00-00', '9999-99-99').expense, 0);
+});
+
+test('planes: realizado sin registrar actualiza el plan y no el saldo', async () => {
+  const { db, R, ids, sum, balance } = await planSetup();
+  await R.completePlanItem(db, ids[0], 3500, { mode: 'none' });
+  assert.deepEqual([sum().spent, sum().remaining, sum().savedVsEstimate, sum().done, sum().pending, sum().percent], [3500, 16500, 500, 1, 4, 18]);
+  assert.equal(balance(), 100000);
+});
+
+test('planes: registrar crea un solo movimiento, también con doble pulsación', async () => {
+  const { db, R, ids, balance, link } = await planSetup();
+  const r = await Promise.allSettled([R.completePlanItem(db, ids[0], 3500, link), R.completePlanItem(db, ids[0], 3500, link)]);
+  assert.deepEqual(r.map((x) => x.status), ['fulfilled', 'rejected']);
+  assert.equal(db.snapshot().transactions.length, 1);
+  assert.equal(balance(), 96500);
+  await R.completePlanItem(db, ids[0], 3800, { mode: 'none' });
+  assert.equal(db.snapshot().transactions.length, 1);
+  assert.equal(balance(), 96200);
+});
+
+test('planes: vincular un movimiento existente no duplica y no se puede vincular dos veces', async () => {
+  const { db, R, acc, ids, balance, sum } = await planSetup();
+  const tx = await R.saveTransaction(db, { type: 'expense', amount_cents: 6800, concept: 'Hotel', category_id: 2, account_id: acc, to_account_id: null, date: '2026-01-10', time: '10:00', description: '' });
+  await R.completePlanItem(db, ids[1], 7000, { mode: 'existing', transaction_id: tx });
+  assert.equal(sum().spent, 6800);
+  assert.equal(db.snapshot().transactions.length, 1);
+  await assert.rejects(R.completePlanItem(db, ids[2], 6800, { mode: 'existing', transaction_id: tx }));
+  await R.reopenPlanItem(db, ids[1]);
+  assert.equal(db.snapshot().transactions.length, 1, 'un movimiento que ya existía no se borra');
+  assert.equal(balance(), 93200);
+});
+
+test('planes: editar o borrar el movimiento mantiene el plan coherente', async () => {
+  const { db, R, acc, ids, sum, link } = await planSetup();
+  await R.completePlanItem(db, ids[0], 3500, link);
+  const id = db.snapshot().transactions[0].id;
+  await R.saveTransaction(db, { type: 'expense', amount_cents: 3900, concept: 'Tren', category_id: 2, account_id: acc, to_account_id: null, date: '2026-01-10', time: '10:00', description: '' }, id);
+  assert.equal(sum().spent, 3900);
+  await R.deleteTransaction(db, id);
+  assert.equal(sum().items[0].transaction_id, null);
+  assert.equal(sum().spent, 3900);
+});
+
+test('planes: volver a pendiente elimina el movimiento que creó el plan', async () => {
+  const { db, R, ids, balance, sum, link } = await planSetup();
+  await R.completePlanItem(db, ids[0], 3500, link);
+  await R.reopenPlanItem(db, ids[0]);
+  assert.equal(balance(), 100000);
+  assert.equal(sum().spent, 0);
+  assert.equal(db.snapshot().transactions.length, 0);
+});
+
+test('planes: editar, borrar y reordenar conceptos recalcula', async () => {
+  const { db, R, plan, ids, sum } = await planSetup();
+  await R.savePlanItem(db, plan, { concept: 'Hotel', category_id: 2, estimated_cents: 9000, date: null, notes: '' }, ids[1]);
+  assert.equal(sum().estimated, 22000);
+  assert.equal(sum().estimateOverBudget, 2000);
+  await R.deletePlanItem(db, ids[4]);
+  assert.equal(sum().estimated, 20000);
+  assert.equal(sum().estimateOverBudget, 0);
+  await R.movePlanItem(db, ids[2], -1);
+  assert.deepEqual(sum().items.map((i) => i.concept), ['Transporte', 'Comida', 'Hotel', 'Actividades']);
+});
+
+test('planes: estado automático por fechas y estado manual', async () => {
+  const { db, R, P, plan } = await planSetup();
+  const st = (d: string) => P.planStatus(db.snapshot().plans[0], d);
+  assert.deepEqual(['2026-12-23', '2026-12-24', '2026-12-26', '2026-12-27'].map(st), ['upcoming', 'active', 'active', 'done']);
+  await R.setPlanStatus(db, plan, 'archived');
+  assert.equal(st('2026-12-25'), 'archived');
+});
+
+test('planes: persisten, van en la copia de seguridad y se restauran', async () => {
+  const { db, io, R, JsonStore, ids, link } = await planSetup();
+  const { buildBackup, restoreBackup } = await import('../src/data/backup');
+  await R.completePlanItem(db, ids[0], 3500, link);
+  assert.deepEqual((await JsonStore.open(io)).snapshot(), db.snapshot());
+  const before = db.snapshot();
+  const json = await buildBackup(db);
+  await R.wipeAll(db);
+  assert.equal(db.snapshot().plans.length, 0);
+  await restoreBackup(db, json);
+  assert.deepEqual(db.snapshot(), before);
+});
+
+test('planes: los datos y copias de la 1.1 (sin planes) se abren igual', async () => {
+  const { validateSnapshot } = await import('../src/data/validate');
+  const { emptySnapshot } = await import('../src/data/store');
+  const raw: any = emptySnapshot();
+  delete raw.plans;
+  delete raw.plan_items;
+  const s = validateSnapshot(raw);
+  assert.deepEqual([s.plans, s.plan_items], [[], []]);
+});
+
+test('planes: una categoría usada en un plan se archiva en vez de borrarse', async () => {
+  const { db, R } = await planSetup();
+  assert.equal(await R.removeCategory(db, 2), 'archived');
+});

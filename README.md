@@ -75,3 +75,8 @@ assets/             Icono provisional y splash
 - Notificaciones locales y dos widgets de Android, en el módulo nativo propio `modules/buckme-native/`. Ambos leen el mismo `stack-data.json`.
 - Pruebas en un Android 14 emulado: `ci/emulator_test.py` (se ejecutan en GitHub Actions al hacer push a la rama `buckme`).
 - El paquete (`com.stackfinance.app`) y los nombres de los archivos de datos se conservan para que la app se actualice encima de la 1.0.0.
+
+## Novedades de la 1.2.0
+
+- Navegación entre las pantallas principales deslizando en horizontal.
+- Planes de gasto (`app/plan/`, `src/domain/plans.ts`): presupuesto previo de viajes, eventos, etc., con gastos estimados y reales y registro opcional como movimiento.

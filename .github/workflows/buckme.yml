@@ -14,9 +14,11 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -67,6 +69,14 @@ jobs:
           (cd android && NODE_ENV=production ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
           mkdir dist-test
           cp android/app/build/outputs/apk/release/app-release.apk dist-test/test.apk
+      - name: Compilar la 1.1.0 para probar la actualización encima
+        run: |
+          git worktree add ../v110 22f1017
+          cd ../v110
+          npm ci
+          CI=1 npx expo prebuild --platform android --no-install
+          (cd android && NODE_ENV=production ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
+          cp android/app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist-test/old.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: test-apk
@@ -93,7 +103,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: python3 ci/emulator_test.py dist-test/test.apk
+          script: python3 ci/emulator_test.py dist-test/test.apk dist-test/old.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -77,6 +77,38 @@ export interface Budget {
   limit_cents: number;
 }
 
+export type PlanKind = 'trip' | 'vacation' | 'event' | 'purchase' | 'christmas' | 'celebration' | 'other';
+export type PlanStatus = 'upcoming' | 'active' | 'done' | 'archived';
+
+/** Plan de gasto: preparar el dinero de una ocasión. Por sí solo no mueve dinero. */
+export interface Plan {
+  id: number;
+  name: string;
+  description: string;
+  kind: PlanKind;
+  start_date: string;
+  end_date: string;
+  budget_cents: number | null;
+  notes: string;
+  status: PlanStatus | 'auto'; // 'auto' = según las fechas
+  created_at: string;
+}
+
+export interface PlanItem {
+  id: number;
+  plan_id: number;
+  concept: string;
+  category_id: number;
+  estimated_cents: number;
+  real_cents: number | null; // solo si está realizado
+  date: string | null;
+  notes: string;
+  done: number; // 0 | 1
+  position: number;
+  transaction_id: number | null; // movimiento real vinculado, si lo hay
+  tx_owned: number; // 1 si ese movimiento lo creó el propio plan
+}
+
 export interface Settings {
   currency: string;
   hide_balances: boolean;
@@ -104,5 +136,7 @@ export interface Snapshot {
   contributions: SavingsContribution[];
   scheduled: ScheduledTransaction[];
   budgets: Budget[];
+  plans: Plan[];
+  plan_items: PlanItem[];
   settings: Settings;
 }

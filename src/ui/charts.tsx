@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop } from 'react-na
 import { formatShort } from '../domain/dates';
 import { Txt, useAccent } from './kit';
 import { Money, useMoney } from './money';
+import { ownsHorizontalDrag } from './swipe';
 import { C } from './theme';
 
 function useWidth() {
@@ -37,7 +38,7 @@ export function AreaChart({ points, height = 150, color, glow = true }: {
 
   return (
     <View>
-      <View onLayout={onLayout} style={{ height }}
+      <View onLayout={onLayout} style={{ height }} {...ownsHorizontalDrag}
         onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true}
         onResponderGrant={(e) => touch(e.nativeEvent.locationX)}
         onResponderMove={(e) => touch(e.nativeEvent.locationX)}

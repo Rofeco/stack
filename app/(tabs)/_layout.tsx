@@ -1,9 +1,12 @@
-import { router, Tabs } from 'expo-router';
+import { router } from 'expo-router';
+import { TopTabs } from 'expo-router/js-top-tabs';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconBadge, Press, Sheet, Txt, useAccent } from '../../src/ui/kit';
 import { useStore } from '../../src/ui/store';
+import { useLocked } from '../../src/ui/lockState';
+import { useSwipeEnabled } from '../../src/ui/swipe';
 import { C } from '../../src/ui/theme';
 
 const TABS: Record<string, { label: string; icon: string; on: string }> = {
@@ -11,6 +14,7 @@ const TABS: Record<string, { label: string; icon: string; on: string }> = {
   accounts: { label: 'Accounts', icon: 'wallet-outline', on: 'wallet' },
   activity: { label: 'Activity', icon: 'swap-vertical', on: 'swap-vertical-bold' },
   savings: { label: 'Savings', icon: 'piggy-bank-outline', on: 'piggy-bank' },
+  plans: { label: 'Plans', icon: 'clipboard-text-outline', on: 'clipboard-text' },
   analytics: { label: 'Analytics', icon: 'chart-box-outline', on: 'chart-box' },
 };
 
@@ -49,7 +53,7 @@ function TabBar({ state, navigation }: any) {
                 if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
               }}
               style={{ flex: 1, alignItems: 'center', gap: 3, height: 57 }}>
-              <View style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, backgroundColor: focused ? accent + '24' : 'transparent' }}>
+              <View style={{ paddingHorizontal: 11, paddingVertical: 4, borderRadius: 14, backgroundColor: focused ? accent + '24' : 'transparent' }}>
                 <Icon name={focused ? t.on : t.icon} size={23} color={focused ? accent : C.faint} />
               </View>
               <Txt size={10} weight={focused ? 'semi' : 'regular'} color={focused ? C.text : C.faint} lines={1}>{t.label}</Txt>
@@ -75,13 +79,19 @@ function TabBar({ state, navigation }: any) {
 }
 
 export default function TabsLayout() {
+  const swipe = useSwipeEnabled();
+  const locked = useLocked();
+  const lockOn = useStore().data.settings.biometric_lock;
   return (
-    <Tabs tabBar={(p: any) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: C.bg } }}>
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="accounts" />
-      <Tabs.Screen name="activity" />
-      <Tabs.Screen name="savings" />
-      <Tabs.Screen name="analytics" />
-    </Tabs>
+    // El orden de las pantallas es el de la barra: deslizar a la izquierda avanza.
+    <TopTabs tabBarPosition="bottom" tabBar={(p: any) => <TabBar {...p} />}
+      screenOptions={{ swipeEnabled: swipe && !(locked && lockOn), lazy: false, sceneStyle: { backgroundColor: C.bg } }}>
+      <TopTabs.Screen name="index" />
+      <TopTabs.Screen name="accounts" />
+      <TopTabs.Screen name="activity" />
+      <TopTabs.Screen name="savings" />
+      <TopTabs.Screen name="plans" />
+      <TopTabs.Screen name="analytics" />
+    </TopTabs>
   );
 }

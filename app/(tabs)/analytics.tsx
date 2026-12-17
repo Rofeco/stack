@@ -7,6 +7,7 @@ import { Card, Empty, IconBadge, Progress, Section, TabScreen, Txt, useAccent } 
 import { Money } from '../../src/ui/money';
 import { DateField } from '../../src/ui/pickers';
 import { useStore } from '../../src/ui/store';
+import { ownsHorizontalDrag } from '../../src/ui/swipe';
 import { C } from '../../src/ui/theme';
 
 const PERIODS: { value: F.Period; label: string }[] = [
@@ -60,7 +61,7 @@ export default function Analytics() {
 
   return (
     <TabScreen title="Analytics" subtitle={`${formatShort(from)} — ${formatShort(to)}`}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 18, gap: 8 }}>
+      <ScrollView horizontal {...ownsHorizontalDrag} showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 18, gap: 8 }}>
         {PERIODS.map((p) => (
           <Pressable key={p.value} onPress={() => setPeriod(p.value)} accessibilityRole="button" accessibilityState={{ selected: p.value === period }}
             style={{ paddingHorizontal: 15, paddingVertical: 9, borderRadius: 14, backgroundColor: p.value === period ? accent : C.surface, borderWidth: 1, borderColor: p.value === period ? accent : C.border }}>

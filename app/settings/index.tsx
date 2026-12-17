@@ -92,7 +92,7 @@ export default function Settings() {
     });
 
   const wipe = async () => {
-    if (!(await dialog.confirm({ title: 'Eliminar todos los datos', message: 'Se borrarán cuentas, movimientos, objetivos, programados, presupuestos y ajustes. Te recomiendo exportar una copia antes.', confirmLabel: 'Continuar', destructive: true }))) return;
+    if (!(await dialog.confirm({ title: 'Eliminar todos los datos', message: 'Se borrarán cuentas, movimientos, objetivos, programados, presupuestos, planes de gasto y ajustes. Te recomiendo exportar una copia antes.', confirmLabel: 'Continuar', destructive: true }))) return;
     if (!(await dialog.confirm({ title: '¿Seguro del todo?', message: 'No hay forma de deshacer esto.', confirmLabel: 'Borrar todo', destructive: true }))) return;
     if (await mutate(wipeAll)) router.dismissTo('/');
   };
@@ -173,7 +173,7 @@ export default function Settings() {
       <Card style={{ borderColor: C.red + '44' }}>
         <Row icon="trash-can-outline" title="Eliminar todos los datos" color={C.red} onPress={wipe} />
       </Card>
-      <Txt size={12} color={C.faint} center>Buck Me 1.1.0 · Tus datos solo se guardan en este dispositivo</Txt>
+      <Txt size={12} color={C.faint} center>Buck Me 1.2.0 · Tus datos solo se guardan en este dispositivo</Txt>
     </Page>
   );
 }

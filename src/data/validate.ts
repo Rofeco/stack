@@ -36,7 +36,12 @@ const TABLES: Record<TableKey, Record<string, Check>> = {
   goals: { id: pos, name, description: str, target_cents: amount, deadline: orNull(isValidDate), color: str, icon: str, created_at: isValidDate },
   contributions: { id: pos, goal_id: pos, account_id: pos, amount_cents: (v) => int(v) && v !== 0 && Math.abs(v as number) <= MAX_CENTS, date: isValidDate, note: str },
   budgets: { id: pos, category_id: pos, limit_cents: amount },
+  plans: { id: pos, name, description: str, kind: oneOf('trip', 'vacation', 'event', 'purchase', 'christmas', 'celebration', 'other'), start_date: isValidDate, end_date: isValidDate, budget_cents: orNull(amount), notes: str, status: oneOf('auto', 'upcoming', 'active', 'done', 'archived'), created_at: isValidDate },
+  plan_items: { id: pos, plan_id: pos, concept: name, category_id: pos, estimated_cents: amount, real_cents: orNull((v) => int(v) && (v as number) >= 0 && (v as number) <= MAX_CENTS), date: orNull(isValidDate), notes: str, done: bit, position: (v) => int(v) && (v as number) >= 0, transaction_id: orNull(pos), tx_owned: bit },
 };
+
+/** Tablas añadidas después de la 1.0: los archivos y copias anteriores no las traen. */
+const ADDED_LATER = new Set(['plans', 'plan_items']);
 
 export class IntegrityError extends Error {}
 
@@ -54,7 +59,7 @@ export function validateSnapshot(raw: unknown): Snapshot {
   const out: Record<string, any> = {};
 
   for (const [key, cols] of Object.entries(TABLES)) {
-    const rows = src[key];
+    const rows = src[key] === undefined && ADDED_LATER.has(key) ? [] : src[key];
     if (!Array.isArray(rows)) fail(`Falta «${key}».`);
     const ids = new Set<number>();
     out[key] = rows.map((row: any, i: number) => {
@@ -102,6 +107,20 @@ export function validateSnapshot(raw: unknown): Snapshot {
     if (kinds.get(b.category_id) !== 'expense') fail(`El presupuesto ${b.id} no apunta a una categoría de gasto.`);
     if (budgeted.has(b.category_id)) fail('Hay dos presupuestos para la misma categoría.');
     budgeted.add(b.category_id);
+  }
+
+  const plans = new Set(s.plans.map((p) => p.id));
+  for (const p of s.plans) if (p.end_date < p.start_date) fail(`El plan ${p.id} termina antes de empezar.`);
+  const txTypes = new Map(s.transactions.map((t) => [t.id, t.type]));
+  const linked = new Set<number>();
+  for (const i of s.plan_items) {
+    if (!plans.has(i.plan_id) || kinds.get(i.category_id) !== 'expense') fail(`El gasto previsto ${i.id} tiene referencias rotas.`);
+    if (i.done ? i.real_cents === null : i.real_cents !== null || i.transaction_id !== null) fail(`El gasto previsto ${i.id} tiene un estado incoherente.`);
+    if (i.transaction_id !== null) {
+      if (txTypes.get(i.transaction_id) !== 'expense') fail(`El gasto previsto ${i.id} apunta a un movimiento inexistente.`);
+      if (linked.has(i.transaction_id)) fail(`Hay dos gastos previstos vinculados al mismo movimiento (${i.transaction_id}).`);
+      linked.add(i.transaction_id);
+    }
   }
 
   const st = src.settings ?? {};

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Buck Me",
     "slug": "stack",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "scheme": "stack",
     "icon": "./assets/icon.png",
@@ -13,7 +13,7 @@
     ],
     "android": {
       "package": "com.stackfinance.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#5E03F4",
         "foregroundImage": "./assets/android-icon-foreground.png",

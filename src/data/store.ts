@@ -52,7 +52,7 @@ function decode(text: string): { seq: number; data: Snapshot } {
 
 export function emptySnapshot(): Snapshot {
   return {
-    accounts: [], transactions: [], goals: [], contributions: [], scheduled: [], budgets: [],
+    accounts: [], transactions: [], goals: [], contributions: [], scheduled: [], budgets: [], plans: [], plan_items: [],
     categories: DEFAULT_CATEGORIES.map(([name, kind, icon, color], i) => ({ id: i + 1, name, kind, icon, color, archived: 0 })),
     settings: { ...DEFAULT_SETTINGS },
   };
