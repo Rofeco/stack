@@ -34,6 +34,14 @@ jobs:
           sed -i 's/^expo.useLegacyPackaging=.*/expo.useLegacyPackaging=true/' android/gradle.properties
         env:
           CI: '1'
+      - name: NDK (con reintentos, la descarga falla a veces)
+        run: |
+          for i in 1 2 3 4; do
+            (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" && exit 0
+            rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
+            sleep 20
+          done
+          exit 1
       - name: Compilar APK para el móvil
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
