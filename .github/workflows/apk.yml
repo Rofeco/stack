@@ -1,4 +1,4 @@
-name: Compilar STACK.apk
+name: Compilar BuckMe.apk
 
 on:
   workflow_dispatch:
@@ -38,9 +38,20 @@ jobs:
           npm test
 
       - name: Generar proyecto Android
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/^expo.useLegacyPackaging=.*/expo.useLegacyPackaging=true/' android/gradle.properties
         env:
           CI: '1'
+
+      - name: NDK (con reintentos, la descarga falla a veces)
+        run: |
+          for i in 1 2 3 4; do
+            (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" && exit 0
+            rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
+            sleep 20
+          done
+          exit 1
 
       - name: Compilar APK
         working-directory: android
@@ -51,29 +62,29 @@ jobs:
       - name: Verificar el APK
         run: |
           mkdir dist-apk
-          cp android/app/build/outputs/apk/release/app-release.apk dist-apk/STACK.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist-apk/BuckMe.apk
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$BT/apksigner" verify --verbose dist-apk/STACK.apk
-          "$BT/aapt2" dump badging dist-apk/STACK.apk > badging.txt
+          "$BT/apksigner" verify --verbose dist-apk/BuckMe.apk
+          "$BT/aapt2" dump badging dist-apk/BuckMe.apk > badging.txt
           grep -E "^package:|^application-label:" badging.txt
           grep -q "name='com.stackfinance.app'" badging.txt
-          "$BT/aapt2" dump permissions dist-apk/STACK.apk | tee permisos.txt
+          "$BT/aapt2" dump permissions dist-apk/BuckMe.apk | tee permisos.txt
           if grep -q "android.permission.INTERNET" permisos.txt; then
             echo "::error::El APK contiene el permiso de Internet"
             exit 1
           fi
-          unzip -l dist-apk/STACK.apk | grep -q "assets/index.android.bundle"
+          unzip -l dist-apk/BuckMe.apk | grep -q "assets/index.android.bundle"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: STACK-apk
-          path: dist-apk/STACK.apk
+          name: BuckMe-apk
+          path: dist-apk/BuckMe.apk
 
       - name: Publicar descarga
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.0-build.${{ github.run_number }}" dist-apk/STACK.apk \
+          gh release create "v1.1.0-build.${{ github.run_number }}" dist-apk/BuckMe.apk \
             --target "${{ github.sha }}" \
-            --title "STACK 1.0.0 (build ${{ github.run_number }})" \
-            --notes "APK de STACK para Android."
+            --title "Buck Me 1.1.0 (build ${{ github.run_number }})" \
+            --notes "APK de Buck Me para Android."

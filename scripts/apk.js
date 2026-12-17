@@ -1,5 +1,5 @@
 /**
- * Genera el APK de STACK con EAS Build:  npm run apk
+ * Genera el APK de Buck Me con EAS Build:  npm run apk
  * Inicia sesión en Expo si hace falta, vincula el proyecto la primera vez y lanza la compilación.
  */
 const { spawnSync } = require('child_process');
@@ -30,11 +30,11 @@ if (!eas('whoami', true)) {
 
 const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
 if (!app.expo.extra?.eas?.projectId) {
-  step('Vinculando STACK con tu cuenta (solo esta vez). Responde "Y" si te pregunta.');
+  step('Vinculando Buck Me con tu cuenta (solo esta vez). Responde "Y" si te pregunta.');
   if (!eas('init')) stop('No se ha podido vincular el proyecto.');
 }
 
 step('Compilando el APK. Si te pregunta por el Android Keystore, responde "Y".');
 if (!eas('build --platform android --profile preview')) stop('La compilación no ha terminado bien.');
 
-console.log('\n✔ Listo. Abre en el móvil el enlace (o escanea el QR) de arriba para descargar e instalar STACK.\n');
+console.log('\n✔ Listo. Abre en el móvil el enlace (o escanea el QR) de arriba para descargar e instalar Buck Me.\n');

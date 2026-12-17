@@ -1,4 +1,4 @@
-# STACK — Gestor financiero personal
+# Buck Me — Gestor financiero personal
 
 App Android nativa (React Native + Expo SDK 57 + TypeScript + Expo Router). Sin base de datos, sin servidores, sin cuentas y sin permiso de Internet: toda la información vive en un archivo JSON dentro del almacenamiento privado de la app.
 
@@ -68,3 +68,10 @@ scripts/            npm run apk
 tests/              Tests automáticos
 assets/             Icono provisional y splash
 ```
+
+## Novedades de la 1.1.0
+
+- Bloqueo biométrico (activado por defecto): `src/ui/lock.tsx`.
+- Notificaciones locales y dos widgets de Android, en el módulo nativo propio `modules/buckme-native/`. Ambos leen el mismo `stack-data.json`.
+- Pruebas en un Android 14 emulado: `ci/emulator_test.py` (se ejecutan en GitHub Actions al hacer push a la rama `buckme`).
+- El paquete (`com.stackfinance.app`) y los nombres de los archivos de datos se conservan para que la app se actualice encima de la 1.0.0.
