@@ -64,7 +64,10 @@ export function SmokeBg({ active = true }: { active?: boolean }) {
   return (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
       style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, overflow: 'hidden' }]}>
-      {LAYERS.map((l) => <Layer key={l.period} layer={l} running={active && awake && !still} />)}
+      {still
+        // Sin animaciones: una sola imagen, sin giros ni escalados. Es lo más barato de pintar.
+        ? <Image source={LAYERS[0].src} resizeMode="stretch" fadeDuration={0} style={StyleSheet.absoluteFill} />
+        : LAYERS.map((l) => <Layer key={l.period} layer={l} running={active && awake} />)}
     </View>
   );
 }

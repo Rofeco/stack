@@ -485,10 +485,11 @@ time.sleep(1.5); s, it = trip(); x = ui()
 check('Eliminar un gasto de 15 € deja el total en 125 €', ok and len(it) == 5 and sum(i['estimated_cents'] for i in it) == 12500)
 sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
 ok = press('Editar Museo', 3) and type_in(2, '17') and press('Guardar cambios', 6)
-time.sleep(2)
+end = time.time() + 12
+while 'Editar gasto' in ui() and time.time() < end: time.sleep(1)
 if 'Editar gasto' in ui():
-    print('   la hoja seguía abierta: segundo toque en Guardar cambios', flush=True)
-    ok = press('Guardar cambios', 6); time.sleep(2); s, it = trip()
+    print('   la hoja seguía abierta tras 12 s: segundo toque en Guardar cambios', flush=True)
+    ok = press('Guardar cambios', 6); time.sleep(3); s, it = trip()
 m = [i for i in it if i['concept'] == 'Museo'][0]
 check('Poner el importe real desde el propio gasto lo marca como realizado', ok and m['done'] == 1 and m['real_cents'] == 1700, str(m))
 sh('input swipe 540 700 540 2000 300'); sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
