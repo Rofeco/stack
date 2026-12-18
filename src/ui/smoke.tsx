@@ -4,7 +4,7 @@
  * humo donde ya estaba: no vuelve a empezar al navegar.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { C } from './theme';
 
 const LAYERS = [
@@ -50,14 +50,18 @@ function Layer({ layer, running }: { layer: (typeof LAYERS)[number]; running: bo
 
 export function SmokeBg({ active = true }: { active?: boolean }) {
   const [awake, setAwake] = useState(AppState.currentState !== 'background');
+  // Con las animaciones desactivadas en Android, el humo se queda quieto.
+  const [still, setStill] = useState(false);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setAwake(s === 'active'));
-    return () => sub.remove();
+    AccessibilityInfo.isReduceMotionEnabled().then(setStill).catch(() => {});
+    const rm = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => { sub.remove(); rm.remove(); };
   }, []);
   return (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
       style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, overflow: 'hidden' }]}>
-      {LAYERS.map((l) => <Layer key={l.period} layer={l} running={active && awake} />)}
+      {LAYERS.map((l) => <Layer key={l.period} layer={l} running={active && awake && !still} />)}
     </View>
   );
 }

@@ -18,7 +18,8 @@ def ui():
         sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml')
         x = sh('cat /sdcard/ui.xml')
         if '<hierarchy' in x: return x
-        time.sleep(1)
+        time.sleep(1.5)
+    print('   (uiautomator no devolvió la pantalla)', x[:160].strip(), flush=True)
     return ''
 def shot(name):
     with open(f'{OUT}/{name}.png', 'wb') as f:
@@ -53,16 +54,24 @@ def finger(n=1):
 
 def humo_se_mueve(name, box):
     """Dos capturas separadas 7 s: en una zona sin contenido, los píxeles tienen que cambiar."""
-    try:
-        from PIL import Image, ImageChops, ImageStat
-    except ImportError:
-        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'], check=True)
-        from PIL import Image, ImageChops, ImageStat
-    shot('humo-a'); time.sleep(7); shot('humo-b')
-    a, b = [Image.open(f'{OUT}/humo-{k}.png').convert('L').crop(box) for k in 'ab']
+    from PIL import Image, ImageChops, ImageStat
+    shot('humo-a'); time.sleep(7); shot(f'humo-b-{name.split()[-1]}')
+    a, b = [Image.open(f'{OUT}/{k}.png').convert('L').crop(box) for k in ('humo-a', f'humo-b-{name.split()[-1]}')]
     diff = ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
     check(f'Fondo animado en {name}', diff > 0.4, f'cambio medio {diff:.2f}')
     check(f'Fondo oscuro en {name}', ImageStat.Stat(b).mean[0] < 75, f'brillo medio {ImageStat.Stat(b).mean[0]:.1f}')
+
+def con_animaciones(name, box, huella=False):
+    """El humo respeta «sin animaciones» de Android (que las pruebas dejan puesto, porque
+    uiautomator no puede leer la pantalla mientras algo se mueve sin parar).
+    Aquí se activan solo el rato de comparar capturas, que no necesitan uiautomator."""
+    sh('settings put global transition_animation_scale 1')
+    home(); launch(); time.sleep(8)
+    if huella: finger(1); time.sleep(5)
+    humo_se_mueve(name, box)
+    sh('settings put global transition_animation_scale 0')
+    home(); launch(); time.sleep(8)
+    if huella: finger(1); time.sleep(5)
 
 today = datetime.datetime.now(ZoneInfo('Europe/Madrid')).date()
 d = lambda n: (today + datetime.timedelta(days=n)).isoformat()
@@ -159,7 +168,7 @@ time.sleep(4); x = ui()
 print('   pantalla:', texts(x), flush=True)
 check('Sin biometría: avisa de que hay que configurarla en Android', 'ajustes de Android' in x)
 check('Sin biometría: no se ve ningún dato', hidden(x))
-humo_se_mueve('la pantalla de bloqueo', (0, 150, 1080, 520))
+con_animaciones('la pantalla de bloqueo', (0, 200, 60, 2000))
 tap_text('Desbloquear'); time.sleep(3)
 check('Sin biometría: pulsar Desbloquear no da acceso', hidden(ui()))
 home()
@@ -283,7 +292,6 @@ check('Desbloqueo tras cambiar de app', 'Saldo total' in x)
 print('== 5. Ajustes dentro de la app', flush=True)
 check('Se abre Configuración', tap_text('Configuración') and wait_for('Bloqueo biométrico', 15))
 shot('08-ajustes')
-humo_se_mueve('Configuración', (0, 300, 40, 2100))
 check('Están las secciones de notificaciones y widgets', 'Activar notificaciones' in ui())
 sh('input swipe 500 1800 500 700 400'); time.sleep(2)
 check('Interruptor de importes del widget', 'Mostrar importes en los widgets' in ui())
@@ -317,7 +325,6 @@ sh('input keyevent 4'); time.sleep(2)
 check('Se empieza en Home', current() == 'Home', current())
 x = ui(); shot('09b-home-tarjeta')
 check('Home: la tarjeta muestra «Saldo total» y la cifra', 'Saldo total' in x and '1.529,56' in x)
-humo_se_mueve('Home', (0, 300, 40, 2000))
 for t in TABS[1:]:
     left(); check(f'Deslizar a la izquierda lleva a {t}', current() == t, current())
 left(); check('En la última pantalla no hay más', current() == 'Analytics', current())
@@ -478,6 +485,9 @@ sh(f'am force-stop {PKG}')
 check('Se reabre tras montar el plan', open_app())
 tap_last('Plans'); time.sleep(2); press('Escapada', 2); x = ui(); shot('17-plan-persistido')
 check('El desglose sigue completo tras cerrar la app', '5 gastos' in x and '125,00' in x, texts(x))
+
+sh('input keyevent 4'); time.sleep(2)
+con_animaciones('las pestañas', (0, 300, 40, 2000), huella=True)
 
 crash = sh(f'logcat -d -b crash')
 open(f'{OUT}/crash.txt', 'w').write(crash)
