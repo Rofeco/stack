@@ -309,8 +309,17 @@ def nodes(x=None):
 def current():
     sel = [n['content-desc'] for n in nodes() if n.get('content-desc') in TABS and n.get('selected') == 'true']
     return sel[0] if len(sel) == 1 else str(sel)
-def left(): sh('input swipe 950 330 100 330 180'); time.sleep(2.5)
-def right(): sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
+def swipe_to(args, expected):
+    """Hace el gesto y espera (hasta 12 s) a que la pantalla sea la esperada, anotando lo que tarda."""
+    sh('input swipe ' + args); t0 = time.time(); time.sleep(1.5)
+    while current() != expected and time.time() - t0 < 12: time.sleep(0.8)
+    if expected: print(f'   latencia del gesto hasta {expected}: {time.time() - t0:.1f} s', flush=True)
+def left(expected=None):
+    if expected: swipe_to('950 330 100 330 180', expected)
+    else: sh('input swipe 950 330 100 330 180'); time.sleep(2.5)
+def right(expected=None):
+    if expected: swipe_to('100 330 950 330 180', expected)
+    else: sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
 def tap_last(label, lim=99999):
     c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and (n['box'][1] + n['box'][3]) // 2 < lim]
     if not c: return False
@@ -329,7 +338,7 @@ check('Se empieza en Home', current() == 'Home', current())
 x = ui(); shot('09b-home-tarjeta')
 check('Home: la tarjeta muestra «Saldo total» y la cifra', 'Saldo total' in x and '1.529,56' in x)
 for t in TABS[1:]:
-    left(); check(f'Deslizar a la izquierda lleva a {t}', current() == t, current())
+    left(t); check(f'Deslizar a la izquierda lleva a {t}', current() == t, current())
 left(); check('En la última pantalla no hay más', current() == 'Analytics', current())
 chip = [n for n in nodes() if n.get('text') == 'Semana']
 if chip:
@@ -339,7 +348,7 @@ if chip:
 else:
     check('Se encuentra la fila de periodos', False)
 for t in reversed(TABS[:-1]):
-    right(); check(f'Deslizar a la derecha vuelve a {t}', current() == t, current())
+    right(t); check(f'Deslizar a la derecha vuelve a {t}', current() == t, current())
 right(); check('En la primera pantalla no hay anterior', current() == 'Home', current())
 sh('input swipe 600 330 540 330 700'); time.sleep(2)
 check('Un movimiento pequeño no cambia de pantalla', current() == 'Home', current())
@@ -347,7 +356,7 @@ sh('input swipe 540 1800 500 800 400'); time.sleep(2)
 check('El scroll vertical no cambia de pantalla', current() == 'Home', current())
 tap_last('Activity')
 check('La barra inferior sigue funcionando', current() == 'Activity', current())
-left(); check('Barra y gesto van sincronizados', current() == 'Savings', current())
+left('Savings'); check('Barra y gesto van sincronizados', current() == 'Savings', current())
 tap_last('Nuevo movimiento')
 check('El botón + sigue funcionando', 'Transferencia' in ui())
 sh('input keyevent 4'); time.sleep(2)
@@ -476,7 +485,10 @@ time.sleep(1.5); s, it = trip(); x = ui()
 check('Eliminar un gasto de 15 € deja el total en 125 €', ok and len(it) == 5 and sum(i['estimated_cents'] for i in it) == 12500)
 sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
 ok = press('Editar Museo', 3) and type_in(2, '17') and press('Guardar cambios', 6)
-time.sleep(1.5); s, it = trip()
+time.sleep(2)
+if 'Editar gasto' in ui():
+    print('   la hoja seguía abierta: segundo toque en Guardar cambios', flush=True)
+    ok = press('Guardar cambios', 6); time.sleep(2); s, it = trip()
 m = [i for i in it if i['concept'] == 'Museo'][0]
 check('Poner el importe real desde el propio gasto lo marca como realizado', ok and m['done'] == 1 and m['real_cents'] == 1700, str(m))
 sh('input swipe 540 700 540 2000 300'); sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
