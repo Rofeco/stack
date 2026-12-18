@@ -116,6 +116,7 @@ def notifications():
 adb('root'); time.sleep(4); adb('wait-for-device')
 sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0')
 sh('svc power stayon true; input keyevent 82')
+sh('settings put global hide_error_dialogs 1')  # el launcher del emulador a veces tarda en arrancar y Android avisa de que «no responde»
 old_data = {
   'accounts': [{'id': 1, 'name': 'Cuenta antigua', 'type': 'bank', 'initial_cents': 777, 'color': '#fff', 'icon': 'bank', 'created_at': d(-9), 'archived': 0}],
   'categories': [], 'transactions': [], 'goals': [], 'contributions': [], 'scheduled': [], 'budgets': [], 'settings': {'currency': 'EUR'}}
@@ -168,6 +169,8 @@ if not x:
     print('\n'.join(l for l in sh('logcat -d').splitlines() if re.search(r'ReactNative|AndroidRuntime|FATAL|stackfinance', l))[-6000:], flush=True)
     sys.exit(1)
 time.sleep(4); x = ui()
+if "isn't responding" in x:
+    tap_text('Wait|Esperar'); time.sleep(3); x = ui()
 print('   pantalla:', texts(x), flush=True)
 check('Sin biometría: avisa de que hay que configurarla en Android', 'ajustes de Android' in x)
 check('Sin biometría: no se ve ningún dato', hidden(x))
