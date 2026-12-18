@@ -311,13 +311,16 @@ def current():
     return sel[0] if len(sel) == 1 else str(sel)
 def left(): sh('input swipe 950 330 100 330 180'); time.sleep(2.5)
 def right(): sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
-def tap_last(label):
-    c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc'))]
+def tap_last(label, lim=99999):
+    c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and (n['box'][1] + n['box'][3]) // 2 < lim]
     if not c: return False
     a, b, x2, y2 = c[-1]['box']; sh(f'input tap {(a+x2)//2} {(b+y2)//2}'); time.sleep(2.5); return True
 def press(label, scroll=4):
+    # Los gastos de un plan pueden quedar tapados por el botón fijo «Añadir gasto»:
+    # solo se toca lo que se ve de verdad.
+    lim = 2000 if label.startswith(('Editar ', 'Bajar ', 'Subir ', 'Marcar como realizado: ', 'Realizado: ')) else 99999
     for _ in range(scroll + 1):
-        if tap_last(label): return True
+        if tap_last(label, lim): return True
         sh('input swipe 540 1700 540 900 500'); time.sleep(1.5)
     print('   no encontrado:', label, '| pantalla:', texts(ui())); return False
 
