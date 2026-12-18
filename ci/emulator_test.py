@@ -327,7 +327,7 @@ def right(expected=None):
     if expected: swipe_to('100 330 950 330 300', expected)
     else: sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
 def tap_last(label, lim=99999):
-    c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and (n['box'][1] + n['box'][3]) // 2 < lim]
+    c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and n['box'][3] > n['box'][1] and (n['box'][1] + n['box'][3]) // 2 < lim]
     if not c: return False
     a, b, x2, y2 = c[-1]['box']; sh(f'input tap {(a+x2)//2} {(b+y2)//2}'); time.sleep(2.5); return True
 def press(label, scroll=4):
