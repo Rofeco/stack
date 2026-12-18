@@ -313,15 +313,18 @@ def current():
     sel = [n['content-desc'] for n in nodes() if n.get('content-desc') in TABS and n.get('selected') == 'true']
     return sel[0] if len(sel) == 1 else str(sel)
 def swipe_to(args, expected):
-    """Hace el gesto y espera (hasta 12 s) a que la pantalla sea la esperada, anotando lo que tarda."""
-    sh('input swipe ' + args); t0 = time.time(); time.sleep(1.5)
-    while current() != expected and time.time() - t0 < 12: time.sleep(0.8)
-    if expected: print(f'   latencia del gesto hasta {expected}: {time.time() - t0:.1f} s', flush=True)
+    """Hace el gesto; si la pantalla no cambia, lo repite (hasta 3 veces) y anota cuántos hicieron falta."""
+    before = current()
+    for attempt in range(1, 4):
+        sh('input swipe ' + args); t0 = time.time(); time.sleep(1.5)
+        while current() == before and time.time() - t0 < 6: time.sleep(0.8)
+        if current() != before: break
+    print(f'   gesto hacia {expected}: intentos {attempt}, ahora en {current()}', flush=True)
 def left(expected=None):
-    if expected: swipe_to('950 330 100 330 180', expected)
+    if expected: swipe_to('950 330 100 330 300', expected)
     else: sh('input swipe 950 330 100 330 180'); time.sleep(2.5)
 def right(expected=None):
-    if expected: swipe_to('100 330 950 330 180', expected)
+    if expected: swipe_to('100 330 950 330 300', expected)
     else: sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
 def tap_last(label, lim=99999):
     c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and (n['box'][1] + n['box'][3]) // 2 < lim]
@@ -337,11 +340,14 @@ def press(label, scroll=4):
     print('   no encontrado:', label, '| pantalla:', texts(ui())); return False
 
 sh('input keyevent 4'); time.sleep(2)
+sh(f'dumpsys gfxinfo {PKG} reset')
 check('Se empieza en Home', current() == 'Home', current())
 x = ui(); shot('09b-home-tarjeta')
 check('Home: la tarjeta muestra «Saldo total» y la cifra', 'Saldo total' in x and '1.529,56' in x)
 for t in TABS[1:]:
     left(t); check(f'Deslizar a la izquierda lleva a {t}', current() == t, current())
+g = sh(f'dumpsys gfxinfo {PKG}')
+print('   gfxinfo:', ' | '.join(l.strip() for l in g.splitlines() if re.search(r'Total frames|Janky|50th|90th|95th|99th', l)), flush=True)
 left(); check('En la última pantalla no hay más', current() == 'Analytics', current())
 chip = [n for n in nodes() if n.get('text') == 'Semana']
 if chip:
@@ -492,6 +498,8 @@ end = time.time() + 12
 while 'Editar gasto' in ui() and time.time() < end: time.sleep(1)
 if 'Editar gasto' in ui():
     print('   la hoja seguía abierta tras 12 s: segundo toque en Guardar cambios', flush=True)
+    print('   nodos Guardar:', [(n.get('class'), n.get('bounds'), n.get('clickable'), n.get('enabled')) for n in nodes() if 'Guardar' in (n.get('text') or n.get('content-desc') or '')], flush=True)
+    print('   JS:', ' // '.join(l[-200:] for l in sh('logcat -d -s ReactNativeJS:*').splitlines()[-12:]), flush=True)
     ok = press('Guardar cambios', 6); time.sleep(3); s, it = trip()
 m = [i for i in it if i['concept'] == 'Museo'][0]
 check('Poner el importe real desde el propio gasto lo marca como realizado', ok and m['done'] == 1 and m['real_cents'] == 1700, str(m))
