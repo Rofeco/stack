@@ -500,7 +500,8 @@ if 'Editar gasto' in ui():
     print('   la hoja seguía abierta tras 12 s: segundo toque en Guardar cambios', flush=True)
     print('   nodos Guardar:', [(n.get('class'), n.get('bounds'), n.get('clickable'), n.get('enabled')) for n in nodes() if 'Guardar' in (n.get('text') or n.get('content-desc') or '')], flush=True)
     print('   JS:', ' // '.join(l[-200:] for l in sh('logcat -d -s ReactNativeJS:*').splitlines()[-12:]), flush=True)
-    ok = press('Guardar cambios', 6); time.sleep(3); s, it = trip()
+    ok = press('Guardar cambios', 6); time.sleep(3)
+time.sleep(1.5); s, it = trip()
 m = [i for i in it if i['concept'] == 'Museo'][0]
 check('Poner el importe real desde el propio gasto lo marca como realizado', ok and m['done'] == 1 and m['real_cents'] == 1700, str(m))
 sh('input swipe 540 700 540 2000 300'); sh('input swipe 540 700 540 2000 300'); time.sleep(1.5)
