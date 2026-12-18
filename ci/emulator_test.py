@@ -29,6 +29,9 @@ def wait_for(text, t=40):
     while True:
         x = ui()
         if text.lower() in x.lower(): return x
+        if "isn't responding" in x:
+            print('   aviso de Android (otra app no responde): se pulsa Esperar', flush=True)
+            tap_text('Wait|Esperar'); time.sleep(3); continue
         if time.time() > end: return None
         time.sleep(1.5)
 def tap_text(pattern):
