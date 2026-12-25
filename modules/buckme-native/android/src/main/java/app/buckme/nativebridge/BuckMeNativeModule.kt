@@ -71,7 +71,7 @@ class BuckMeNativeModule : Module() {
       if (lockEnabled && a != null) a.runOnUiThread {
         if (cover == null) {
           val v = View(a)
-          v.setBackgroundColor(Color.parseColor("#060608"))
+          v.setBackgroundColor(Color.parseColor("#2A0E66"))
           v.elevation = 10000f
           (a.window.decorView as ViewGroup).addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
           cover = v

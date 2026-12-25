@@ -1,14 +1,46 @@
 /** Pantalla de bloqueo. Mientras está activa, la app queda oculta y no recibe toques. */
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Image, Keyboard, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, BackHandler, Easing, Image, Keyboard, Pressable, View } from 'react-native';
 import { native } from '../native';
 import { AUTH_MESSAGES, authenticate, authRunning, type AuthResult } from './biometrics';
-import { Button, Txt } from './kit';
+import { Button, Icon, Txt } from './kit';
 import { setLocked, useLocked } from './lockState';
 import { useStore } from './store';
 import { SmokeBg } from './smoke';
 import { C } from './theme';
+
+/** Huella grande con un halo que respira despacio: invita a tocar sin distraer. */
+function Fingerprint({ onPress }: { onPress: () => void }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let alive = true;
+    // Con las animaciones del móvil desactivadas, el halo se queda quieto.
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => {
+      if (!alive) return;
+      if (still) return t.setValue(0.5);
+      loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false }));
+      loop.start();
+    });
+    return () => { alive = false; loop?.stop(); };
+  }, [t]);
+  const ring = (scale: [number, number], phase: number) => ({
+    position: 'absolute' as const, width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: '#D6C2FF',
+    opacity: t.interpolate({ inputRange: [0, 1], outputRange: phase ? [0.05, 0.5] : [0.5, 0.05] }),
+    transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: scale }) }],
+  });
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Huella dactilar" hitSlop={14}
+      style={{ width: 150, height: 150, alignItems: 'center', justifyContent: 'center', marginVertical: 6 }}>
+      <Animated.View style={ring([1, 1.55], 0)} />
+      <Animated.View style={ring([1.25, 1.0], 1)} />
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#FFFFFF1F', borderWidth: 1, borderColor: '#FFFFFF55', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 8px 30px #2A0A6BCC' }}>
+        <Icon name="fingerprint" size={58} color="#FFFFFF" />
+      </View>
+    </Pressable>
+  );
+}
 
 export function LockGate({ children }: { children: React.ReactNode }) {
   const enabled = useStore().data.settings.biometric_lock;
@@ -97,16 +129,18 @@ export function LockGate({ children }: { children: React.ReactNode }) {
           {children}
         </View>
       )}
-      {locked && <SmokeBg />}
+      {locked && <SmokeBg variant="violet" />}
       {locked && (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 18 }}>
-          <Image source={require('../../assets/logo.png')} style={{ width: 132, height: 132, borderRadius: 38 }} />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 16 }}>
+          <Image source={require('../../assets/logo.png')} style={{ width: 118, height: 118, borderRadius: 34, borderWidth: 1, borderColor: '#FFFFFF33' }} />
           <Txt size={24} weight="bold" center>Buck Me está bloqueada</Txt>
-          <Txt color={C.dim} center style={{ lineHeight: 21, maxWidth: 320 }}>
+          <Txt color="#E0D2FF" center style={{ lineHeight: 21, maxWidth: 320 }}>
             {problem ? AUTH_MESSAGES[problem] : 'Usa tu huella o tu rostro para ver tus finanzas.'}
           </Txt>
-          <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
-            <Button label="Desbloquear" icon="fingerprint" onPress={unlock} />
+          <Fingerprint onPress={unlock} />
+          <Txt size={13} color="#CDBBFF" center>Toca la huella para desbloquear</Txt>
+          <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 4 }}>
+            <Button label="Desbloquear" icon="fingerprint" color="#8F55F5" onPress={unlock} />
             {(problem === 'not-enrolled' || problem === 'unavailable') && (
               <Button label="Abrir ajustes de Android" variant="ghost" onPress={() => { native?.openSettings('security'); }} />
             )}

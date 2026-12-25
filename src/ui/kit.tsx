@@ -8,7 +8,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocked } from './lockState';
+import { Sfx, kindFor, press as sfxPress } from './sfx';
 import { SmokeBg } from './smoke';
+import { useDragging } from './swipe';
 import { C, F, SWATCHES } from './theme';
 
 export const AccentCtx = createContext('#8B3DFF');
@@ -34,20 +36,22 @@ export function Txt({
   );
 }
 
-export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+export function Card({ children, style, onPress, onLongPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; onLongPress?: () => void }) {
   const base: StyleProp<ViewStyle> = [{ backgroundColor: C.surface, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: C.border }, style];
   if (!onPress) return <View style={base}>{children}</View>;
-  return <Press onPress={onPress} style={base}>{children}</Press>;
+  return <Press onPress={onPress} onLongPress={onLongPress} style={base}>{children}</Press>;
 }
 
 /** Pulsable con una ligera animación de escala. */
-export function Press({ children, onPress, style, disabled, label }: {
-  children: React.ReactNode; onPress: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; label?: string;
+export function Press({ children, onPress, onLongPress, style, disabled, label, sound }: {
+  children: React.ReactNode; onPress: () => void; onLongPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; label?: string;
+  /** Sonido al pulsar. Por defecto, un toque suave; `false` para ninguno. */
+  sound?: Sfx | false;
 }) {
   const scale = useRef(new Animated.Value(1)).current;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 4 }).start();
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}
+    <Pressable onPress={() => { if (sound !== false) sfxPress(sound ?? 'tap'); onPress(); }} onLongPress={onLongPress} delayLongPress={320} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}
       onPressIn={() => to(0.975)} onPressOut={() => to(1)}>
       <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.45 : 1 }]}>{children}</Animated.View>
     </Pressable>
@@ -61,7 +65,7 @@ export function Button({ label, onPress, variant = 'solid', color, icon, disable
   const solid = variant === 'solid';
   const fg = solid ? '#fff' : color ?? C.text;
   return (
-    <Press onPress={onPress} disabled={disabled}
+    <Press onPress={onPress} disabled={disabled} sound={kindFor(label)}
       style={{
         minHeight: 52, borderRadius: 16, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16,
         backgroundColor: solid ? color ?? accent : C.surface2, borderWidth: 1, borderColor: solid ? '#FFFFFF1F' : C.border,
@@ -111,8 +115,9 @@ export function TabScreen({ title, subtitle, children, right, logo }: {
   title: string; subtitle?: string; logo?: boolean; children: React.ReactNode; right?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const dragging = useDragging();
   return (
-    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" scrollEnabled={!dragging}
       contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 110, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {logo && <Image source={require('../../assets/logo.png')} style={{ width: 48, height: 48, borderRadius: 15 }} accessibilityLabel="Logo de Buck Me" />}
@@ -284,7 +289,7 @@ export function Segmented<T extends string>({ value, options, onChange }: {
   return (
     <View style={{ flexDirection: 'row', backgroundColor: C.surface, borderRadius: 16, padding: 4, borderWidth: 1, borderColor: C.border }}>
       {options.map((o) => (
-        <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }}
+        <Pressable key={o.value} onPress={() => { sfxPress('tap'); onChange(o.value); }} accessibilityRole="button" accessibilityState={{ selected: o.value === value }}
           style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: o.value === value ? accent : 'transparent' }}>
           <Txt size={13} weight="semi" color={o.value === value ? '#fff' : C.dim} lines={1}>{o.label}</Txt>
         </Pressable>

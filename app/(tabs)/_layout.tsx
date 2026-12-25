@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconBadge, Press, Sheet, Txt, useAccent } from '../../src/ui/kit';
+import { press as sfxPress } from '../../src/ui/sfx';
 import { useStore } from '../../src/ui/store';
 import { useLocked } from '../../src/ui/lockState';
 import { SmokeBg } from '../../src/ui/smoke';
@@ -51,7 +52,7 @@ function TabBar({ state, navigation }: any) {
             <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={t.label}
               onPress={() => {
                 const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
+                if (!focused && !e.defaultPrevented) { sfxPress('nav'); navigation.navigate(route.name); }
               }}
               style={{ flex: 1, alignItems: 'center', gap: 3, height: 57 }}>
               <View style={{ paddingHorizontal: 11, paddingVertical: 4, borderRadius: 14, backgroundColor: focused ? accent + '24' : 'transparent' }}>

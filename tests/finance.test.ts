@@ -405,7 +405,9 @@ test('ajustes nuevos: valores por defecto seguros y valores inválidos descartad
   raw.settings = { currency: 'EUR' };
   let s = validateSnapshot(raw).settings;
   assert.equal(s.biometric_lock, true);
-  assert.equal(s.widget_show_amounts, false);
+  assert.equal(s.sound_enabled, true);
+  assert.equal(s.sound_volume, 60);
+  assert.equal(s.accounts_sort, 'custom');
   assert.equal(s.notif_enabled, false);
   raw.settings = { biometric_lock: 'no', notif_lead_days: 999, notif_hour: -1 };
   s = validateSnapshot(raw).settings;
@@ -414,7 +416,7 @@ test('ajustes nuevos: valores por defecto seguros y valores inválidos descartad
   assert.equal(s.notif_hour, 10);
 });
 
-test('importar una copia no cambia bloqueo, widget ni avisos de este móvil', async () => {
+test('importar una copia no cambia bloqueo, sonidos ni avisos de este móvil', async () => {
   const { JsonStore, emptySnapshot } = await import('../src/data/store');
   const { restoreBackup } = await import('../src/data/backup');
   const files = new Map<string, string>();
@@ -427,14 +429,16 @@ test('importar una copia no cambia bloqueo, widget ni avisos de este móvil', as
   });
   const data = emptySnapshot();
   data.settings.biometric_lock = false;
-  data.settings.widget_show_amounts = true;
+  data.settings.sound_enabled = false;
+  data.settings.sound_volume = 5;
   data.settings.notif_enabled = true;
   data.settings.currency = 'USD';
   await restoreBackup(db, JSON.stringify({ format: 'stack-backup', version: 1, data }));
   const s = db.snapshot().settings;
   assert.equal(s.currency, 'USD');
   assert.equal(s.biometric_lock, true);
-  assert.equal(s.widget_show_amounts, false);
+  assert.equal(s.sound_enabled, true);
+  assert.equal(s.sound_volume, 60);
   assert.equal(s.notif_enabled, false);
 });
 
@@ -604,4 +608,46 @@ test('planes: no hay límite de gastos por plan', async () => {
     await R.savePlanItem(db, plan, { concept: 'x' + i, category_id: 2, estimated_cents: 100, date: null, notes: '' });
   assert.equal(sum().items.length, 305);
   assert.equal(sum().estimated, 50000);
+});
+
+/* ───────── Orden de cuentas ───────── */
+
+test('cuentas: el orden por saldo se recalcula y el personalizado no cambia solo', async () => {
+  const c = await setup();
+  const F = await import('../src/domain/finance');
+  const cash = await R.saveAccount(c.db, { name: 'Efectivo', type: 'cash', initial_cents: 1000, color: '#fff', icon: 'cash' });
+  const sav = await R.saveAccount(c.db, { name: 'Ahorros', type: 'savings', initial_cents: 500000, color: '#fff', icon: 'bank' });
+  let s = await c.snap();
+  const names = (mode: any) => F.sortAccounts(s.accounts, F.accountBalances(s), mode).map((a) => a.name);
+  const custom = names('custom');
+  assert.deepEqual(names('balance_desc')[0], 'Ahorros');
+  assert.deepEqual(names('balance_asc').at(-1), 'Ahorros');
+  // Un gasto grande en Ahorros cambia el orden por saldo, no el personalizado.
+  await R.saveTransaction(c.db, tx({ amount_cents: 499500, concept: 'Coche', category_id: c.food, account_id: sav, date: '2026-03-02' }));
+  s = await c.snap();
+  assert.equal(names('balance_desc').indexOf('Ahorros'), names('balance_desc').length - 1 - names('balance_desc').slice().reverse().indexOf('Ahorros'));
+  assert.notEqual(names('balance_desc')[0], 'Ahorros');
+  assert.deepEqual(names('custom'), custom);
+  await R.reorderAccounts(c.db, [cash, sav, ...s.accounts.filter((a) => a.id !== cash && a.id !== sav).map((a) => a.id)]);
+  s = await c.snap();
+  assert.deepEqual(names('custom').slice(0, 2), ['Efectivo', 'Ahorros']);
+  assert.deepEqual(s.accounts.map((a) => a.position).sort((a, b) => a - b), s.accounts.map((_, i) => i));
+  await assert.rejects(() => R.reorderAccounts(c.db, [cash, cash]));
+  await assert.rejects(() => R.reorderAccounts(c.db, [9999]));
+});
+
+test('cuentas: un archivo anterior sin posiciones conserva el orden que tenía', async () => {
+  const { validateSnapshot } = await import('../src/data/validate');
+  const { emptySnapshot } = await import('../src/data/store');
+  const raw: any = emptySnapshot();
+  raw.accounts = [3, 1, 2].map((id) => ({ id, name: 'C' + id, type: 'cash', initial_cents: 0, color: '#fff', icon: 'cash', created_at: '2026-01-01', archived: 0 }));
+  const s = validateSnapshot(raw);
+  assert.deepEqual(s.accounts.map((a) => [a.id, a.position]), [[3, 0], [1, 1], [2, 2]]);
+});
+
+test('cuentas: moveItem mueve una posición y respeta los límites', async () => {
+  const { moveItem } = await import('../src/domain/finance');
+  assert.deepEqual(moveItem([1, 2, 3, 4], 0, 2), [2, 3, 1, 4]);
+  assert.deepEqual(moveItem([1, 2, 3, 4], 3, 0), [4, 1, 2, 3]);
+  assert.deepEqual(moveItem([1, 2, 3], 1, 9), [1, 2, 3]);
 });

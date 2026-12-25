@@ -10,6 +10,10 @@
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/buckme_widget_medium" />
     </receiver>
+    <activity android:name="app.buckme.nativebridge.WidgetConfigActivity" android:exported="true" android:excludeFromRecents="true"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
     <receiver android:name="app.buckme.nativebridge.SyncReceiver" android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />

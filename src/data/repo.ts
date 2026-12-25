@@ -56,7 +56,8 @@ export function saveAccount(db: DB, input: AccountInput, id?: number) {
     check(Number.isSafeInteger(input.initial_cents) && Math.abs(input.initial_cents) <= MAX_CENTS, 'El saldo inicial no es válido.');
     const fields = { name, type: input.type, initial_cents: input.initial_cents, color: input.color, icon: input.icon };
     if (id == null) {
-      const a: Account = { id: newId(s.accounts), ...fields, created_at: today(), archived: 0 };
+      const position = s.accounts.reduce((m, x) => Math.max(m, x.position + 1), 0);
+      const a: Account = { id: newId(s.accounts), ...fields, created_at: today(), archived: 0, position };
       s.accounts.push(a);
       return a.id;
     }
@@ -64,6 +65,16 @@ export function saveAccount(db: DB, input: AccountInput, id?: number) {
     check(!a.archived || a.initial_cents === input.initial_cents, 'Desarchiva la cuenta antes de cambiar su saldo inicial.');
     Object.assign(a, fields);
     return id;
+  });
+}
+
+/** Guarda el orden personalizado. `ids` son las cuentas en el orden que ha elegido el usuario. */
+export function reorderAccounts(db: DB, ids: number[]) {
+  return db.tx((s) => {
+    check(new Set(ids).size === ids.length && ids.every((id) => s.accounts.some((a) => a.id === id)), 'El orden de las cuentas no es válido.');
+    // Las cuentas que no vienen en la lista (archivadas) se quedan detrás, en su orden de siempre.
+    const rest = s.accounts.filter((a) => !ids.includes(a.id)).sort((a, b) => a.position - b.position || a.id - b.id).map((a) => a.id);
+    [...ids, ...rest].forEach((id, i) => { getAccount(s, id).position = i; });
   });
 }
 

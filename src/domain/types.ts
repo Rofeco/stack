@@ -12,6 +12,8 @@ export interface Account {
   icon: string;
   created_at: string; // YYYY-MM-DD
   archived: number; // 0 | 1
+  /** Posición en el orden personalizado (0 = la primera). */
+  position: number;
 }
 
 export interface Category {
@@ -109,13 +111,19 @@ export interface PlanItem {
   tx_owned: number; // 1 si ese movimiento lo creó el propio plan
 }
 
+export type AccountsSort = 'balance_desc' | 'balance_asc' | 'custom';
+
 export interface Settings {
   currency: string;
   hide_balances: boolean;
   accent: string;
   glow: boolean;
   biometric_lock: boolean;
-  widget_show_amounts: boolean;
+  /** Cómo se ordenan las cuentas en Accounts. */
+  accounts_sort: AccountsSort;
+  sound_enabled: boolean;
+  /** Volumen de los efectos, de 0 a 100. */
+  sound_volume: number;
   notif_enabled: boolean;
   notif_payment: boolean;
   notif_recurring: boolean;

@@ -40,6 +40,10 @@ module.exports = function withNoBackups(config) {
     const replace = new Set((app.$['tools:replace'] || '').split(',').filter(Boolean));
     ['android:allowBackup', 'android:dataExtractionRules', 'android:fullBackupContent'].forEach((a) => replace.add(a));
     app.$['tools:replace'] = [...replace].join(',');
+    // La librería de audio declara MODIFY_AUDIO_SETTINGS; los efectos de sonido no lo necesitan.
+    const perms = cfg.modResults.manifest['uses-permission'] ?? (cfg.modResults.manifest['uses-permission'] = []);
+    if (!perms.some((p) => p.$['android:name'] === 'android.permission.MODIFY_AUDIO_SETTINGS'))
+      perms.push({ $: { 'android:name': 'android.permission.MODIFY_AUDIO_SETTINGS', 'tools:node': 'remove' } });
     return cfg;
   });
   return withDangerousMod(config, ['android', (cfg) => {

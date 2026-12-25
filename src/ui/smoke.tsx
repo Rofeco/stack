@@ -8,15 +8,21 @@ import { AccessibilityInfo, Animated, AppState, Easing, Image, StyleSheet, useWi
 import { C } from './theme';
 
 // Dos capas bastan para dar profundidad y cuestan poco a la GPU: se dibujan una vez
-// como textura y solo se mueven.
-const LAYERS = [
-  { src: require('../../assets/smoke-a.png'), period: 47000, phase: 0, dx: 0.16, dy: 0.08, scale: 1.5, turn: 5 },
-  { src: require('../../assets/smoke-b.png'), period: 61000, phase: 0.37, dx: -0.18, dy: 0.1, scale: 1.55, turn: -6 },
+// como textura y solo se mueven. Una es gris y otra con matices morados, así las luces
+// y las sombras se cruzan despacio. La pantalla de bloqueo usa otras dos, violetas.
+const DARK = [
+  { src: require('../../assets/smoke-a.png'), period: 43000, phase: 0, dx: 0.2, dy: 0.1, scale: 1.55, turn: 6 },
+  { src: require('../../assets/smoke-b.png'), period: 57000, phase: 0.37, dx: -0.22, dy: 0.12, scale: 1.6, turn: -7 },
 ];
+const VIOLET = [
+  { src: require('../../assets/lock-a.png'), period: 36000, phase: 0.1, dx: 0.24, dy: 0.12, scale: 1.55, turn: 8 },
+  { src: require('../../assets/lock-b.png'), period: 49000, phase: 0.6, dx: -0.26, dy: 0.14, scale: 1.6, turn: -9 },
+];
+type Layer = (typeof DARK)[number];
 const STEPS = Array.from({ length: 25 }, (_, i) => i / 24);
 const wave = (amp: number, shift: number) => STEPS.map((t) => amp * Math.sin(2 * Math.PI * (t + shift)));
 
-function Layer({ layer, running }: { layer: (typeof LAYERS)[number]; running: boolean }) {
+function Mass({ layer, running }: { layer: Layer; running: boolean }) {
   const { width, height } = useWindowDimensions();
   const v = useRef(new Animated.Value((Date.now() / layer.period + layer.phase) % 1)).current;
   useEffect(() => {
@@ -51,7 +57,8 @@ function Layer({ layer, running }: { layer: (typeof LAYERS)[number]; running: bo
   );
 }
 
-export function SmokeBg({ active = true }: { active?: boolean }) {
+export function SmokeBg({ active = true, variant = 'dark' }: { active?: boolean; variant?: 'dark' | 'violet' }) {
+  const layers = variant === 'violet' ? VIOLET : DARK;
   const [awake, setAwake] = useState(AppState.currentState !== 'background');
   // Con las animaciones desactivadas en Android, el humo se queda quieto.
   const [still, setStill] = useState(false);
@@ -63,11 +70,12 @@ export function SmokeBg({ active = true }: { active?: boolean }) {
   }, []);
   return (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-      style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, overflow: 'hidden' }]}>
+      style={[StyleSheet.absoluteFill, { backgroundColor: variant === 'violet' ? '#2A0E66' : C.bg, overflow: 'hidden' }]}>
+      {variant === 'violet' && <Image source={require('../../assets/lock-bg.png')} resizeMode="cover" fadeDuration={0} style={StyleSheet.absoluteFill} />}
       {still
         // Sin animaciones: una sola imagen, sin giros ni escalados. Es lo más barato de pintar.
-        ? <Image source={LAYERS[0].src} resizeMode="stretch" fadeDuration={0} style={StyleSheet.absoluteFill} />
-        : LAYERS.map((l) => <Layer key={l.period} layer={l} running={active && awake} />)}
+        ? <Image source={layers[0].src} resizeMode="stretch" fadeDuration={0} style={StyleSheet.absoluteFill} />
+        : layers.map((l) => <Mass key={l.period} layer={l} running={active && awake} />)}
     </View>
   );
 }

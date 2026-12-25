@@ -35,9 +35,9 @@ export async function restoreBackup(db: DB, json: string): Promise<void> {
     throw e;
   }
   await db.tx((s) => {
-    // Bloqueo, widget y avisos son ajustes de este móvil: una copia no puede cambiarlos.
+    // Bloqueo, sonidos y avisos son ajustes de este móvil: una copia no puede cambiarlos.
     const device = Object.fromEntries(
-      Object.entries(s.settings).filter(([k]) => k === 'biometric_lock' || k === 'widget_show_amounts' || k.startsWith('notif_')),
+      Object.entries(s.settings).filter(([k]) => k === 'biometric_lock' || k.startsWith('sound_') || k.startsWith('notif_')),
     );
     Object.assign(s, data);
     Object.assign(s.settings, device);

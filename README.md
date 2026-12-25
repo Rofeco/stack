@@ -76,6 +76,13 @@ assets/             Icono provisional y splash
 - Pruebas en un Android 14 emulado: `ci/emulator_test.py` (se ejecutan en GitHub Actions al hacer push a la rama `buckme`).
 - El paquete (`com.stackfinance.app`) y los nombres de los archivos de datos se conservan para que la app se actualice encima de la 1.0.0.
 
+## Novedades de la 1.4.0
+
+- Pantalla de bloqueo morada, con huella bien visible, y fondo general con más vida (siguen respetando «sin animaciones» de Android).
+- Efectos de sonido locales (`assets/sounds/`, `src/ui/sfx.ts`), activables y con volumen en Ajustes. Sin permisos nuevos.
+- Cuentas ordenables por mayor saldo, menor saldo o a mano (mantener pulsado y arrastrar; se guarda).
+- Widgets por cuenta: cada uno se configura aparte (`WidgetConfigActivity`) y enseña solo el saldo de su cuenta, nunca el total.
+
 ## Novedades de la 1.3.0
 
 - Planes de gasto con desglose: se añaden gastos uno a uno desde el propio plan, con categorías propias.

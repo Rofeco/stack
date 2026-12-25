@@ -29,6 +29,25 @@ export function accountBalances(s: Snapshot): Map<number, number> {
   return out;
 }
 
+/** Cuentas en el orden elegido. El orden por saldo se recalcula cada vez; el personalizado no. */
+export function sortAccounts<A extends { id: number; position: number }>(accounts: A[], balances: Map<number, number>, mode: 'balance_desc' | 'balance_asc' | 'custom'): A[] {
+  const custom = (a: A, b: A) => a.position - b.position || a.id - b.id;
+  const bal = (a: A) => balances.get(a.id) ?? 0;
+  return [...accounts].sort(
+    mode === 'custom' ? custom
+      : mode === 'balance_desc' ? (a, b) => bal(b) - bal(a) || custom(a, b)
+        : (a, b) => bal(a) - bal(b) || custom(a, b),
+  );
+}
+
+/** Mueve el elemento `from` a la posición `to` (las demás se desplazan). */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const out = [...list];
+  out.splice(to, 0, out.splice(from, 1)[0]);
+  return out;
+}
+
 export function reservedByAccount(s: Snapshot): Map<number, number> {
   const out = new Map<number, number>();
   for (const c of s.contributions) out.set(c.account_id, (out.get(c.account_id) ?? 0) + c.amount_cents);

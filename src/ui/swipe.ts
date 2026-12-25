@@ -24,6 +24,26 @@ export function useSwipeEnabled() {
   );
 }
 
+/** Bloqueo explícito (arrastrar una cuenta): ni cambia de pantalla ni hace scroll. */
+let dragging = false;
+const dragListeners = new Set<() => void>();
+export function setDragging(v: boolean) {
+  if (v === dragging) return;
+  dragging = v;
+  dragListeners.forEach((l) => l());
+  set(!v);
+}
+export function useDragging() {
+  return useSyncExternalStore(
+    (l) => {
+      dragListeners.add(l);
+      return () => dragListeners.delete(l);
+    },
+    () => dragging,
+    () => dragging,
+  );
+}
+
 /** Props para la vista que necesita quedarse con el gesto horizontal. */
 export const ownsHorizontalDrag = {
   onTouchStart: () => set(false),

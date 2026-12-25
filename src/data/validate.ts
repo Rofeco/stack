@@ -8,7 +8,7 @@ import type { Settings, Snapshot } from '../domain/types';
 
 export const DEFAULT_SETTINGS: Settings = {
   currency: 'EUR', hide_balances: false, accent: '#8B3DFF', glow: true,
-  biometric_lock: true, widget_show_amounts: false,
+  biometric_lock: true, accounts_sort: 'custom', sound_enabled: true, sound_volume: 60,
   notif_enabled: false, notif_payment: true, notif_recurring: true, notif_income: true, notif_pending: true,
   notif_budget_warn: true, notif_budget_over: true, notif_goals: true, notif_lead_days: 1, notif_hour: 10,
 };
@@ -29,7 +29,7 @@ const orNull = (c: Check): Check => (v) => v === null || c(v);
 type TableKey = Exclude<keyof Snapshot, 'settings'>;
 
 const TABLES: Record<TableKey, Record<string, Check>> = {
-  accounts: { id: pos, name, type: oneOf('bank', 'savings', 'cash', 'other'), initial_cents: (v) => int(v) && Math.abs(v as number) <= MAX_CENTS, color: str, icon: str, created_at: isValidDate, archived: bit },
+  accounts: { id: pos, name, type: oneOf('bank', 'savings', 'cash', 'other'), initial_cents: (v) => int(v) && Math.abs(v as number) <= MAX_CENTS, color: str, icon: str, created_at: isValidDate, archived: bit, position: (v) => int(v) && (v as number) >= 0 },
   categories: { id: pos, name, kind: oneOf('income', 'expense'), icon: str, color: str, archived: bit },
   scheduled: { id: pos, concept: name, amount_cents: amount, type: oneOf('income', 'expense'), category_id: pos, account_id: pos, start_date: isValidDate, frequency: oneOf('once', 'daily', 'weekly', 'monthly', 'yearly'), next_index: (v) => int(v) && (v as number) >= 0, active: bit },
   transactions: { id: pos, type: oneOf('income', 'expense', 'transfer'), amount_cents: amount, concept: name, category_id: orNull(pos), account_id: pos, to_account_id: orNull(pos), date: isValidDate, time: isValidTime, description: str, scheduled_id: orNull(pos), occurrence_date: orNull(isValidDate) },
@@ -59,8 +59,10 @@ export function validateSnapshot(raw: unknown): Snapshot {
   const out: Record<string, any> = {};
 
   for (const [key, cols] of Object.entries(TABLES)) {
-    const rows = src[key] === undefined && ADDED_LATER.has(key) ? [] : src[key];
+    let rows = src[key] === undefined && ADDED_LATER.has(key) ? [] : src[key];
     if (!Array.isArray(rows)) fail(`Falta «${key}».`);
+    // Antes de la 1.4 las cuentas no tenían orden propio: conservan el que ya se veía.
+    if (key === 'accounts') rows = rows.map((r: any, i: number) => (r && typeof r === 'object' && r.position === undefined ? { ...r, position: i } : r));
     const ids = new Set<number>();
     out[key] = rows.map((row: any, i: number) => {
       const clean: Record<string, unknown> = {};
@@ -128,8 +130,10 @@ export function validateSnapshot(raw: unknown): Snapshot {
   if (typeof st.currency === 'string' && Object.prototype.hasOwnProperty.call(CURRENCIES, st.currency)) s.settings.currency = st.currency;
   if (typeof st.hide_balances === 'boolean') s.settings.hide_balances = st.hide_balances;
   if (typeof st.glow === 'boolean') s.settings.glow = st.glow;
-  for (const k of ['biometric_lock', 'widget_show_amounts', 'notif_enabled', 'notif_payment', 'notif_recurring', 'notif_income', 'notif_pending', 'notif_budget_warn', 'notif_budget_over', 'notif_goals'] as const)
+  for (const k of ['biometric_lock', 'sound_enabled', 'notif_enabled', 'notif_payment', 'notif_recurring', 'notif_income', 'notif_pending', 'notif_budget_warn', 'notif_budget_over', 'notif_goals'] as const)
     if (typeof st[k] === 'boolean') s.settings[k] = st[k];
+  if (st.accounts_sort === 'balance_desc' || st.accounts_sort === 'balance_asc' || st.accounts_sort === 'custom') s.settings.accounts_sort = st.accounts_sort;
+  if (Number.isInteger(st.sound_volume) && st.sound_volume >= 0 && st.sound_volume <= 100) s.settings.sound_volume = st.sound_volume;
   if (LEAD_DAYS.includes(st.notif_lead_days)) s.settings.notif_lead_days = st.notif_lead_days;
   if (NOTIF_HOURS.includes(st.notif_hour)) s.settings.notif_hour = st.notif_hour;
   if (typeof st.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(st.accent)) s.settings.accent = st.accent;

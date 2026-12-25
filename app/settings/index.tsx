@@ -10,6 +10,8 @@ import { CURRENCIES } from '../../src/domain/money';
 import { useDialog } from '../../src/ui/dialog';
 import { pickText, shareText } from '../../src/ui/files';
 import { Card, Icon, IconBadge, Label, Page, Press, Section, Select, Txt, useAccent } from '../../src/ui/kit';
+import { configureSfx, play } from '../../src/ui/sfx';
+import { Slider } from '../../src/ui/slider';
 import { useStore } from '../../src/ui/store';
 import { ACCENTS, C } from '../../src/ui/theme';
 
@@ -23,7 +25,7 @@ const NOTIF_TYPES = [
   ['notif_goals', 'piggy-bank-outline', 'Objetivos de ahorro', 'Fecha límite cercana u objetivo conseguido'],
 ] as const;
 
-type BoolKey = 'hide_balances' | 'glow' | 'widget_show_amounts' | (typeof NOTIF_TYPES)[number][0];
+type BoolKey = 'hide_balances' | 'glow' | 'sound_enabled' | (typeof NOTIF_TYPES)[number][0];
 
 function Row({ icon, title, detail, onPress, color, right }: {
   icon: string; title: string; detail?: string; onPress?: () => void; color?: string; right?: React.ReactNode;
@@ -55,6 +57,7 @@ export default function Settings() {
   const sw = (value: boolean, key: BoolKey, label: string) =>
     toggle(label, value, (v) => { mutate((db) => saveSetting(db, key, v)); });
 
+  const [volume, setVolume] = useState(s.sound_volume);
   const [allowed, setAllowed] = useState(true);
   useEffect(() => {
     const check = () => { native?.notificationsAllowed().then(setAllowed); };
@@ -120,6 +123,20 @@ export default function Settings() {
         <Row icon="eye-off-outline" title="Ocultar saldos" detail="Sustituye las cifras por puntos" right={sw(s.hide_balances, 'hide_balances', 'Ocultar saldos')} />
       </Card>
 
+      <Section title="Sonidos" />
+      <Card style={{ gap: 14 }}>
+        <Row icon="volume-high" title="Efectos de sonido" detail="Sonidos breves al pulsar y al guardar"
+          right={toggle('Efectos de sonido', s.sound_enabled, (v) => { mutate((db) => saveSetting(db, 'sound_enabled', v)).then(() => { if (v) play('confirm'); }); })} />
+        {s.sound_enabled && (
+          <View>
+            <Label>Volumen de los efectos: {volume} %</Label>
+            <Slider label="Volumen de los efectos" value={volume}
+              onChange={(v) => { setVolume(v); configureSfx(true, v); }}
+              onCommit={(v) => { setVolume(v); configureSfx(true, v); play('tap'); mutate((db) => saveSetting(db, 'sound_volume', v)); }} />
+          </View>
+        )}
+      </Card>
+
       <Section title="Seguridad" />
       <Card>
         <Row icon="fingerprint" title="Bloqueo biométrico" detail="Pide huella o rostro al abrir y al volver a la app"
@@ -150,9 +167,8 @@ export default function Settings() {
 
       <Section title="Widgets" />
       <Card style={{ gap: 12 }}>
-        <Row icon="widgets-outline" title="Mostrar importes en los widgets" detail={s.hide_balances ? 'Ahora mismo se ocultan porque tienes activado «Ocultar saldos»' : 'Desactivado, se ven como ••••'}
-          right={sw(s.widget_show_amounts, 'widget_show_amounts', 'Mostrar importes en los widgets')} />
-        <Txt size={12} color={C.faint}>Para añadirlos, mantén pulsado un hueco de la pantalla de inicio, toca Widgets y busca Buck Me.</Txt>
+        <Row icon="widgets-outline" title="Un widget por cuenta" detail="Cada widget enseña la cuenta que elijas al añadirlo, nunca el total" />
+        <Txt size={12} color={C.faint}>Para añadir uno, mantén pulsado un hueco de la pantalla de inicio, toca Widgets y busca Buck Me. Para cambiar la cuenta de uno que ya tienes, mantenlo pulsado y elige Configurar. Si activas «Ocultar saldos», los widgets también ocultan el importe.</Txt>
       </Card>
 
       <Section title="Organización" />
@@ -173,7 +189,7 @@ export default function Settings() {
       <Card style={{ borderColor: C.red + '44' }}>
         <Row icon="trash-can-outline" title="Eliminar todos los datos" color={C.red} onPress={wipe} />
       </Card>
-      <Txt size={12} color={C.faint} center>Buck Me 1.3.0 · Tus datos solo se guardan en este dispositivo</Txt>
+      <Txt size={12} color={C.faint} center>Buck Me 1.4.0 · Tus datos solo se guardan en este dispositivo</Txt>
     </Page>
   );
 }

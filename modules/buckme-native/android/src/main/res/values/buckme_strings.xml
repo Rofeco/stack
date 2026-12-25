@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="buckme_widget_small">Buck Me · Disponible</string>
-  <string name="buckme_widget_medium">Buck Me · Resumen</string>
-  <string name="buckme_widget_small_desc">Tu saldo disponible</string>
-  <string name="buckme_widget_medium_desc">Saldo, ingresos, gastos y próximo programado</string>
+  <string name="buckme_widget_small">Buck Me · Cuenta</string>
+  <string name="buckme_widget_medium">Buck Me · Cuenta y resumen</string>
+  <string name="buckme_widget_small_desc">El saldo de la cuenta que elijas</string>
+  <string name="buckme_widget_medium_desc">El saldo de una cuenta, sus ingresos y gastos del mes y su próximo pago</string>
 </resources>

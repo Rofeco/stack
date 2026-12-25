@@ -7,4 +7,6 @@
   android:description="@string/buckme_widget_medium_desc"
   android:previewLayout="@layout/buckme_widget_medium"
   android:resizeMode="horizontal|vertical"
+  android:configure="app.buckme.nativebridge.WidgetConfigActivity"
+  android:widgetFeatures="reconfigurable"
   android:widgetCategory="home_screen" />

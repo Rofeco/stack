@@ -11,6 +11,7 @@ import { CorruptDataError, type JsonStore as DB } from '../data/store';
 import { today as getToday } from '../domain/dates';
 import type { Snapshot } from '../domain/types';
 import { syncNative } from '../native';
+import { configureSfx, done as sfxDone } from './sfx';
 import { useDialog } from './dialog';
 import { Button, Txt } from './kit';
 import { SmokeBg } from './smoke';
@@ -63,6 +64,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     load();
   }, [load]);
 
+  const soundOn = data?.settings.sound_enabled ?? true;
+  const soundVolume = data?.settings.sound_volume ?? 60;
+  useEffect(() => {
+    if (data) configureSfx(soundOn, soundVolume);
+  }, [data !== null, soundOn, soundVolume]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const tick = () => setToday(getToday());
     const sub = AppState.addEventListener('change', (state) => {
@@ -83,6 +90,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         await op(db);
         setData(await loadSnapshot(db));
         syncNative();
+        sfxDone();
         return true;
       } catch (e) {
         if (!(e instanceof UserError)) console.error(e);

@@ -1,5 +1,5 @@
 """Pruebas de Buck Me en un Android real emulado (API 34). Uso: emulator_test.py <apk>"""
-import datetime, json, os, re, subprocess, sys, time
+import copy, datetime, json, os, re, subprocess, sys, time
 from zoneinfo import ZoneInfo
 
 PKG = 'com.stackfinance.app'
@@ -118,7 +118,7 @@ sh('settings put global window_animation_scale 0; settings put global transition
 sh('svc power stayon true; input keyevent 82')
 sh('settings put global hide_error_dialogs 1')  # el launcher del emulador a veces tarda en arrancar y Android avisa de que «no responde»
 old_data = {
-  'accounts': [{'id': 1, 'name': 'Cuenta antigua', 'type': 'bank', 'initial_cents': 777, 'color': '#fff', 'icon': 'bank', 'created_at': d(-9), 'archived': 0}],
+  'accounts': [{'id': 1, 'name': 'Cuenta antigua', 'type': 'bank', 'initial_cents': 777, 'color': '#fff', 'icon': 'bank', 'created_at': d(-9), 'archived': 0}],  # sin «position», como en las versiones anteriores
   'categories': [], 'transactions': [], 'goals': [], 'contributions': [], 'scheduled': [], 'budgets': [], 'settings': {'currency': 'EUR'}}
 adb('install', sys.argv[2], check=True)
 check('La 1.1.0 está instalada', 'versionName=1.1.0' in sh(f'dumpsys package {PKG}'))
@@ -126,13 +126,13 @@ write_data(old_data)
 before = sh(f'cat /data/data/{PKG}/files/stack-data.json')
 adb('install', '-r', sys.argv[1], check=True)
 pk = sh(f'dumpsys package {PKG}')
-check('La 1.3.0 se instala encima de la 1.1.0', 'versionName=1.3.0' in pk)
+check('La 1.4.0 se instala encima de la 1.1.0', 'versionName=1.4.0' in pk)
 check('La actualización conserva el archivo de datos intacto', 'Cuenta antigua' in before and sh(f'cat /data/data/{PKG}/files/stack-data.json') == before)
 check('Sin permiso de Internet', 'android.permission.INTERNET' not in pk)
 sh('cmd connectivity airplane-mode enable')
 
 data = {
-  'accounts': [{'id': 1, 'name': 'Banco prueba', 'type': 'bank', 'initial_cents': 123456, 'color': '#8B3DFF', 'icon': 'bank', 'created_at': d(-60), 'archived': 0}],
+  'accounts': [{'id': 1, 'name': 'Banco prueba', 'type': 'bank', 'initial_cents': 123456, 'color': '#8B3DFF', 'icon': 'bank', 'created_at': d(-60), 'archived': 0, 'position': 0}],
   'categories': [
     {'id': 1, 'name': 'Ocio', 'kind': 'expense', 'icon': 'bus', 'color': '#fff', 'archived': 0},
     {'id': 2, 'name': 'Comida', 'kind': 'expense', 'icon': 'bus', 'color': '#fff', 'archived': 0},
@@ -150,7 +150,7 @@ data = {
     {'id': 4, 'concept': 'Alquiler', 'amount_cents': 30000, 'type': 'expense', 'category_id': 2, 'account_id': 1, 'start_date': d(-3), 'frequency': 'once', 'next_index': 0, 'active': 1}],
   'budgets': [{'id': 1, 'category_id': 1, 'limit_cents': 10000}, {'id': 2, 'category_id': 2, 'limit_cents': 10000}],
   'settings': {'currency': 'EUR', 'hide_balances': False, 'accent': '#8B3DFF', 'glow': True, 'biometric_lock': True,
-    'widget_show_amounts': False, 'notif_enabled': True, 'notif_payment': True, 'notif_recurring': True, 'notif_income': True,
+    'accounts_sort': 'custom', 'sound_enabled': True, 'sound_volume': 60, 'notif_enabled': True, 'notif_payment': True, 'notif_recurring': True, 'notif_income': True,
     'notif_pending': True, 'notif_budget_warn': True, 'notif_budget_over': True, 'notif_goals': True, 'notif_lead_days': 7, 'notif_hour': 8},
 }
 write_data(data)
@@ -175,6 +175,11 @@ print('   pantalla:', texts(x), flush=True)
 check('Sin biometría: avisa de que hay que configurarla en Android', 'ajustes de Android' in x)
 check('Sin biometría: no se ve ningún dato', hidden(x))
 con_animaciones('la pantalla de bloqueo', (0, 200, 60, 2000))
+shot('01b-bloqueo-morado')
+from PIL import Image, ImageStat
+r, g, b = ImageStat.Stat(Image.open(f'{OUT}/01b-bloqueo-morado.png').convert('RGB')).mean
+check('El bloqueo tiene fondo morado', b > g * 1.6 and b > r * 1.2 and r > g, f'RGB medio {r:.0f}/{g:.0f}/{b:.0f}')
+check('El bloqueo muestra el icono de huella', 'Huella dactilar' in ui())
 tap_text('Desbloquear'); time.sleep(3)
 check('Sin biometría: pulsar Desbloquear no da acceso', hidden(ui()))
 home()
@@ -209,33 +214,72 @@ data['settings']['notif_enabled'] = True
 write_data(data); native_sync()
 check('Reactivarlas no repite las ya mostradas', not notifications(), str(sorted(notifications())))
 
-print('== 3. Widgets (con la app cerrada y bloqueada)', flush=True)
+print('== 3. Widgets por cuenta (con la app cerrada y bloqueada)', flush=True)
 sh(f'am force-stop {PKG}')
 sh(f'appwidget grantbind --package {PKG} --user 0')
-def widgets(name):
-    sh(f'am start -W -n {PKG}/.WidgetHostActivity'); time.sleep(5)
+def widgets(name, specs=None):
+    extra = f"--es specs '{specs}' --ez reset true " if specs else ''
+    sh(f'am start -S -W {extra}-n {PKG}/.WidgetHostActivity'); time.sleep(5)
     x = ui(); shot(name); return x
-x = widgets('02-widgets-ocultos')
-check('Los dos widgets se crean', 'Disponible' in x and 'Saldo total' in x and 'BIND FAILED' not in x)
-check('Por defecto los importes salen como puntos', x.count('••••') >= 4 and '€' not in x)
-data['settings']['widget_show_amounts'] = True
-write_data(data); native_sync()
-time.sleep(3); x = ui(); shot('03-widgets-visibles')
-# total = 1234,56 - 120 - 85 + 500; disponible = total - 100
-check('Widget: saldo total correcto', '1.529,56 €' in x)
-check('Widget: saldo disponible correcto', '1.429,56 €' in x)
-check('Widget: ingresos del mes correctos', '500,00 €' in x)
-check('Widget: gastos del mes correctos', '205,00 €' in x)
-check('Widget: muestra el siguiente programado', 'Alquiler' in x)
-data['settings']['hide_balances'] = True
-write_data(data); native_sync(); time.sleep(3); x = ui()
-check('Widget: «Ocultar saldos» también los tapa', '1.529,56' not in x and '••••' in x)
-data['settings']['hide_balances'] = False
-data['settings']['widget_show_amounts'] = False
+def tx(i, kind, cents, acc, day=0):
+    return {'id': i, 'type': kind, 'amount_cents': cents, 'concept': f'Prueba {i}', 'category_id': 1, 'account_id': acc, 'to_account_id': None, 'date': d(day), 'time': '00:05', 'description': '', 'scheduled_id': None, 'occurrence_date': None}
+wd = copy.deepcopy(data)
+wd['accounts'] += [
+  {'id': 2, 'name': 'Efectivo', 'type': 'cash', 'initial_cents': 8550, 'color': '#34D399', 'icon': 'cash', 'created_at': d(-60), 'archived': 0, 'position': 1},
+  {'id': 3, 'name': 'Ahorro', 'type': 'savings', 'initial_cents': 300000, 'color': '#60A5FA', 'icon': 'piggy-bank', 'created_at': d(-60), 'archived': 0, 'position': 2}]
+write_data(wd); native_sync()
+# Tres widgets pequeños (uno por cuenta; el tercero sin importe) y uno mediano para Efectivo.
+x = widgets('02-widgets-por-cuenta', 'S:1:1:1;S:2:1:1;S:3:1:0;M:2:1:1')
+check('Los cuatro widgets se crean', 'BIND FAILED' not in x and 'Banco prueba' in x and 'Efectivo' in x and 'Ahorro' in x, texts(x))
+check('Cada widget enseña el saldo de SU cuenta', '1.529,56 €' in x and '85,50 €' in x, texts(x))
+check('Con «mostrar importe» desactivado se ve ••••', '3.000,00' not in x and '••••' in x)
+check('Ningún widget enseña el total global', 'Saldo total' not in x and '4.615,06' not in x and '1.615,06' not in x)
+check('El widget mediano da ingresos, gastos y próximo de su cuenta', 'Ingresos del mes' in x and 'Gastos del mes' in x and 'Sin pagos ni ingresos programados' in x)
+# Un gasto nuevo de 10 € en Efectivo: solo cambia el widget de Efectivo.
+wd['transactions'].append(tx(10, 'expense', 1000, 2))
+write_data(wd); native_sync(); time.sleep(3); x = ui(); shot('03-widgets-actualizados')
+check('Un gasto actualiza solo el widget de su cuenta', '75,50 €' in x and '85,50 €' not in x and '1.529,56 €' in x, texts(x))
+wd['transactions'].append(tx(11, 'income', 2500, 2))
+wd['transactions'].append({**tx(12, 'expense', 500, 1), 'type': 'transfer', 'to_account_id': 2})
+write_data(wd); native_sync(); time.sleep(3); x = ui()
+# 85,50 - 10 + 25 + 5 (transferencia recibida) = 105,50; Banco: 1.529,56 - 5 = 1.524,56
+check('Ingresos y transferencias también se reflejan', '105,50 €' in x and '1.524,56 €' in x, texts(x))
+wd['transactions'] = [t for t in wd['transactions'] if t['id'] != 10]
+write_data(wd); native_sync(); time.sleep(3); x = ui()
+check('Borrar un movimiento también actualiza el widget', '115,50 €' in x, texts(x))
+wd['settings']['hide_balances'] = True
+write_data(wd); native_sync(); time.sleep(3); x = ui()
+check('«Ocultar saldos» tapa también los widgets', '115,50' not in x and '1.524,56' not in x and '••••' in x)
+wd['settings']['hide_balances'] = False
+wd['accounts'][2]['archived'] = 1
+wd['accounts'] = [a for a in wd['accounts'] if a['id'] != 2]
+wd['transactions'] = [t for t in wd['transactions'] if t['account_id'] != 2 and t.get('to_account_id') != 2]
+write_data(wd); native_sync(); time.sleep(3); x = ui(); shot('03b-cuentas-no-disponibles')
+check('Cuenta archivada o borrada: el widget lo avisa y pide elegir otra', x.count('Cuenta no disponible') >= 3 and 'Toca para elegir otra cuenta' in x, texts(x))
+check('Esos widgets no saltan a otra cuenta ni enseñan importes ajenos', '3.000,00' not in x and 'Ahorro' not in x.replace('Cuenta no disponible', ''), texts(x))
+check('El widget de Banco prueba sigue en su cuenta', 'Banco prueba' in x and '1.529,56 €' in x, texts(x))
+# Configuración real de un widget nuevo.
+wd['accounts'] = [a for a in wd['accounts'] if a['id'] != 2]
+wd['accounts'] += [{'id': 4, 'name': 'Efectivo', 'type': 'cash', 'initial_cents': 8550, 'color': '#34D399', 'icon': 'cash', 'created_at': d(-60), 'archived': 0, 'position': 3}]
+write_data(wd); native_sync()
+x = widgets('04-widget-sin-configurar', 'S:0')
+check('Un widget nuevo pide elegir cuenta', 'Toca para elegir una cuenta' in x and '€' not in x, texts(x))
+wid = re.search(r'WID (\d+)', x)
+sh(f'am start -a android.appwidget.action.APPWIDGET_CONFIGURE --ei appWidgetId {wid.group(1) if wid else 0} -n {PKG}/app.buckme.nativebridge.WidgetConfigActivity')
+x = wait_for('Configurar widget', 15) or ''; shot('05-configurar-widget')
+check('Se abre la configuración del widget', 'Configurar widget' in x, texts(x))
+check('Lista las cuentas activas (sin archivadas) y ningún importe', 'Banco prueba' in x and 'Efectivo' in x and 'Ahorro' not in x and '€' not in x, texts(x))
+tap_text('Efectivo'); time.sleep(1)
+tap_text('Mostrar el importe'); time.sleep(1)
+tap_text('Guardar'); time.sleep(3)
+sh(f'am start -S -W -n {PKG}/.WidgetHostActivity'); time.sleep(5)
+x = ui(); shot('06-widget-configurado')
+check('Tras configurarlo enseña la cuenta elegida con el importe oculto', 'Efectivo' in x and '••••' in x and '85,50' not in x, texts(x))
 data['settings']['notif_enabled'] = False
-write_data(data); native_sync(); time.sleep(3)
-tap_text('Disponible'); time.sleep(8)
-x = wait_for('Buck Me está bloqueada', 40); shot('04-desde-widget')
+write_data(data); native_sync(); time.sleep(2)
+x = widgets('07-widget-banco', 'S:1:1:1')
+tap_text('Banco prueba'); time.sleep(8)
+x = wait_for('Buck Me está bloqueada', 40); shot('08-desde-widget')
 check('Tocar el widget abre Buck Me, y la abre bloqueada', x and hidden(x))
 home()
 
@@ -299,9 +343,19 @@ print('== 5. Ajustes dentro de la app', flush=True)
 check('Se abre Configuración', tap_text('Configuración') and wait_for('Bloqueo biométrico', 15))
 shot('08-ajustes')
 check('Están las secciones de notificaciones y widgets', 'Activar notificaciones' in ui())
-sh('input swipe 500 1800 500 700 400'); time.sleep(2)
-check('Interruptor de importes del widget', 'Mostrar importes en los widgets' in ui())
-shot('09-ajustes-2')
+for _ in range(6):
+    if 'Efectos de sonido' in ui(): break
+    sh('input swipe 500 1800 500 900 400'); time.sleep(1.5)
+x = ui(); shot('09-ajustes-2')
+check('Ajustes: sección Sonidos con interruptor y volumen', 'Efectos de sonido' in x and 'Volumen de los efectos' in x, texts(x))
+def sound_on():
+    return json.loads(sh(f'cat /data/data/{PKG}/files/stack-data.json'))['data']['settings'].get('sound_enabled')
+check('Los sonidos vienen activados', sound_on() is True)
+sh('logcat -c'); tap_last('Efectos de sonido'); time.sleep(2.5)
+check('Desactivar los efectos se guarda', sound_on() is False)
+check('Con los efectos desactivados no suena nada', '[sfx]' not in sh('logcat -d -s ReactNativeJS:*'))
+tap_last('Efectos de sonido'); time.sleep(2.5)
+check('Volver a activarlos se guarda y suena la confirmación', sound_on() is True and '[sfx]' in sh('logcat -d -s ReactNativeJS:*'), sh('logcat -d -s ReactNativeJS:*')[-300:])
 
 print('== 6. Deslizar entre pantallas', flush=True)
 TABS = ['Home', 'Accounts', 'Activity', 'Savings', 'Plans', 'Analytics']
@@ -516,6 +570,63 @@ sh(f'am force-stop {PKG}')
 check('Se reabre tras montar el plan', open_app())
 tap_last('Plans'); time.sleep(2); press('Escapada', 2); x = ui(); shot('17-plan-persistido')
 check('El desglose sigue completo tras cerrar la app', '5 gastos' in x and '125,00' in x, texts(x))
+
+print('== 9. Orden de las cuentas', flush=True)
+sh(f'am force-stop {PKG}')
+od = copy.deepcopy(data)
+od['plans'] = []; od['plan_items'] = []
+od['accounts'] = [
+  {'id': 1, 'name': 'Banco prueba', 'type': 'bank', 'initial_cents': 123456, 'color': '#8B3DFF', 'icon': 'bank', 'created_at': d(-60), 'archived': 0, 'position': 0},
+  {'id': 2, 'name': 'Efectivo', 'type': 'cash', 'initial_cents': 8550, 'color': '#34D399', 'icon': 'cash', 'created_at': d(-60), 'archived': 0, 'position': 1},
+  {'id': 3, 'name': 'Ahorro', 'type': 'savings', 'initial_cents': 300000, 'color': '#60A5FA', 'icon': 'piggy-bank', 'created_at': d(-60), 'archived': 0, 'position': 2}]
+od['transactions'] = []; od['scheduled'] = []; od['contributions'] = []; od['goals'] = []; od['budgets'] = []
+od['settings']['accounts_sort'] = 'custom'
+write_data(od)
+NAMES = ['Banco prueba', 'Efectivo', 'Ahorro']
+def order_on_screen():
+    ys = {}
+    for n in nodes():
+        t = n.get('text') or n.get('content-desc')
+        if t in NAMES and n['box'][3] > n['box'][1]: ys[t] = ys.get(t, n['box'][1])
+    return [k for k, _ in sorted(ys.items(), key=lambda kv: kv[1])]
+def saved_order():
+    s = device_data()
+    return [a['name'] for a in sorted(s['accounts'], key=lambda a: a['position'])], s['settings']['accounts_sort']
+check('Se abre con las cuentas guardadas', open_app())
+tap_last('Accounts'); time.sleep(2.5)
+shot('20-cuentas')
+check('Orden personalizado: el guardado', order_on_screen() == ['Banco prueba', 'Efectivo', 'Ahorro'], str(order_on_screen()))
+tap_last('Mayor saldo'); time.sleep(2)
+check('Mayor saldo primero', order_on_screen() == ['Ahorro', 'Banco prueba', 'Efectivo'] and saved_order()[1] == 'balance_desc', str(order_on_screen()))
+tap_last('Menor saldo'); time.sleep(2)
+check('Menor saldo primero', order_on_screen() == ['Efectivo', 'Banco prueba', 'Ahorro'] and saved_order()[1] == 'balance_asc', str(order_on_screen()))
+tap_last('Personalizado'); time.sleep(2)
+check('Volver a Personalizado respeta el orden propio', order_on_screen() == NAMES and saved_order()[1] == 'custom', str(order_on_screen()))
+box = {(n.get('text') or n.get('content-desc')): n['box'] for n in nodes() if (n.get('text') or n.get('content-desc')) in NAMES and n['box'][3] > n['box'][1]}
+x0 = 400; y0 = (box['Banco prueba'][1] + box['Banco prueba'][3]) // 2; y1 = box['Ahorro'][3] + 60
+sh(f'input motionevent DOWN {x0} {y0}'); time.sleep(0.9)
+steps = 14
+for i in range(1, steps + 1):
+    sh(f'input motionevent MOVE {x0} {y0 + (y1 - y0) * i // steps}'); time.sleep(0.08)
+sh(f'input motionevent UP {x0} {y1}'); time.sleep(2.5)
+shot('21-cuentas-arrastradas')
+check('Mantener pulsado y arrastrar reordena las cuentas', order_on_screen() == ['Efectivo', 'Ahorro', 'Banco prueba'], str(order_on_screen()))
+check('Arrastrar no cambia de pantalla', current() == 'Accounts', current())
+check('El orden arrastrado se guarda', saved_order() == (['Efectivo', 'Ahorro', 'Banco prueba'], 'custom'), str(saved_order()))
+sh(f'am force-stop {PKG}')
+check('Se reabre tras cerrar la app', open_app())
+tap_last('Accounts'); time.sleep(2.5)
+check('El orden personalizado sigue tras reiniciar', order_on_screen() == ['Efectivo', 'Ahorro', 'Banco prueba'], str(order_on_screen()))
+od['transactions'] = [{'id': 1, 'type': 'expense', 'amount_cents': 299000, 'concept': 'Compra grande', 'category_id': 1, 'account_id': 3, 'to_account_id': None, 'date': d(0), 'time': '00:01', 'description': '', 'scheduled_id': None, 'occurrence_date': None}]
+sh(f'am force-stop {PKG}')
+od['accounts'] = [{**a, 'position': {'Efectivo': 0, 'Ahorro': 1, 'Banco prueba': 2}[a['name']]} for a in od['accounts']]
+write_data(od)
+check('Se reabre con los saldos cambiados', open_app())
+tap_last('Accounts'); time.sleep(2.5)
+check('Cambiar los saldos no mueve el orden personalizado', order_on_screen() == ['Efectivo', 'Ahorro', 'Banco prueba'], str(order_on_screen()))
+tap_last('Mayor saldo'); time.sleep(2)
+check('Con orden por saldo, el nuevo saldo reordena', order_on_screen() == ['Banco prueba', 'Efectivo', 'Ahorro'], str(order_on_screen()))
+left('Activity'); check('Tras todo esto, deslizar entre pantallas sigue funcionando', current() == 'Activity', current())
 
 sh('input keyevent 4'); time.sleep(2)
 con_animaciones('las pestañas', (0, 300, 40, 2000), huella=True)
