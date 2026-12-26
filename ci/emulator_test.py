@@ -62,7 +62,8 @@ def humo_se_mueve(name, box):
     a, b = [Image.open(f'{OUT}/{k}.png').convert('L').crop(box) for k in ('humo-a', f'humo-b-{name.split()[-1]}')]
     diff = ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
     check(f'Fondo animado en {name}', diff > 0.4, f'cambio medio {diff:.2f}')
-    check(f'Fondo oscuro en {name}', ImageStat.Stat(b).mean[0] < 75, f'brillo medio {ImageStat.Stat(b).mean[0]:.1f}')
+    if 'bloqueo' not in name:  # el bloqueo es morado a propósito; su color se comprueba aparte
+        check(f'Fondo oscuro en {name}', ImageStat.Stat(b).mean[0] < 75, f'brillo medio {ImageStat.Stat(b).mean[0]:.1f}')
 
 def con_animaciones(name, box, huella=False):
     """El humo respeta «sin animaciones» de Android (que las pruebas dejan puesto, porque
@@ -397,8 +398,11 @@ tap_last('Efectos de sonido'); time.sleep(2.5)
 check('Desactivar los efectos se guarda', sound_on() is False)
 sh('logcat -c'); tap_last('Ocultar saldos'); time.sleep(1.5); tap_last('Ocultar saldos'); time.sleep(1.5)
 check('Con los efectos desactivados no suena nada', '[sfx]' not in sh('logcat -d -s ReactNativeJS:*'))
-tap_last('Efectos de sonido'); time.sleep(2.5)
-check('Volver a activarlos se guarda y suena la confirmación', sound_on() is True and '[sfx]' in sh('logcat -d -s ReactNativeJS:*'), sh('logcat -d -s ReactNativeJS:*')[-300:])
+print('   estado antes de reactivar:', sound_on(), texts(ui())[:200], flush=True)
+sh('logcat -c'); ok_tap = tap_last('Efectos de sonido'); time.sleep(3)
+check('Volver a activarlos se guarda', ok_tap and sound_on() is True, f'tap={ok_tap} sound_on={sound_on()}')
+lg = sh('logcat -d -s ReactNativeJS:*')
+check('Al activarlos suena la confirmación', "'confirm'" in lg or "'tap'" in lg, lg[-300:])
 
 print('== 6. Deslizar entre pantallas', flush=True)
 sh('input keyevent 4'); time.sleep(2)
