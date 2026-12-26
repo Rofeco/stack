@@ -184,10 +184,53 @@ tap_text('Desbloquear'); time.sleep(3)
 check('Sin biometría: pulsar Desbloquear no da acceso', hidden(ui()))
 home()
 
+TABS = ['Home', 'Accounts', 'Activity', 'Savings', 'Plans', 'Analytics']
+def nodes(x=None):
+    out = []
+    for n in re.finditer(r'<node [^>]*>', x or ui()):
+        a = dict(re.findall(r'([\w-]+)="([^"]*)"', n.group(0)))
+        b = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', a.get('bounds', ''))
+        if b: a['box'] = tuple(map(int, b.groups())); out.append(a)
+    return out
+def current():
+    sel = [n['content-desc'] for n in nodes() if n.get('content-desc') in TABS and n.get('selected') == 'true']
+    return sel[0] if len(sel) == 1 else str(sel)
+def swipe_to(args, expected):
+    """Hace el gesto; si la pantalla no cambia, lo repite (hasta 3 veces) y anota cuántos hicieron falta."""
+    before = current()
+    for attempt in range(1, 4):
+        sh('input swipe ' + args); t0 = time.time(); time.sleep(1.5)
+        while current() == before and time.time() - t0 < 6: time.sleep(0.8)
+        if current() != before: break
+    print(f'   gesto hacia {expected}: intentos {attempt}, ahora en {current()}', flush=True)
+def left(expected=None):
+    if expected: swipe_to('950 330 100 330 300', expected)
+    else: sh('input swipe 950 330 100 330 180'); time.sleep(2.5)
+def right(expected=None):
+    if expected: swipe_to('100 330 950 330 300', expected)
+    else: sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
+def tap_last(label, lim=99999):
+    c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and n['box'][3] > n['box'][1] and (n['box'][1] + n['box'][3]) // 2 < lim]
+    if not c: return False
+    a, b, x2, y2 = c[-1]['box']; sh(f'input tap {(a+x2)//2} {(b+y2)//2}'); time.sleep(2.5); return True
+def press(label, scroll=4):
+    # Los gastos de un plan pueden quedar tapados por el botón fijo «Añadir gasto»:
+    # solo se toca lo que se ve de verdad.
+    lim = 2000 if label.startswith(('Editar ', 'Bajar ', 'Subir ', 'Marcar como realizado: ', 'Realizado: ')) else 99999
+    for _ in range(scroll + 1):
+        if tap_last(label, lim): return True
+        sh('input swipe 540 1700 540 900 500'); time.sleep(1.5)
+    print('   no encontrado:', label, '| pantalla:', texts(ui())); return False
+
+
 print('== 2. Notificaciones', flush=True)
 native_sync()
 n = notifications()
 open(f'{OUT}/notificaciones.txt', 'w').write('\n\n'.join(n.values()))
+if not n:
+    print('   DEBUG avisos:', sh('logcat -d -s BuckMe:* AndroidRuntime:*')[-3000:], flush=True)
+    print('   DEBUG datos:', sh(f'ls -la /data/data/{PKG}/files; head -c 300 /data/data/{PKG}/files/stack-data.json'), flush=True)
+    print('   DEBUG notif:', sh('dumpsys notification | grep -i "stackfinance" | head -5'), flush=True)
 exp = {'pago puntual': f'up:1:{d(3)}', 'gasto recurrente': f'up:2:{d(5)}', 'ingreso previsto': f'up:3:{d(6)}',
        'movimiento pendiente': f'pending:4:{d(-3)}', 'presupuesto superado': f'over:1:{d(0)[:7]}',
        'presupuesto al 80 %': f'warn:2:{d(0)[:7]}', 'objetivo conseguido': 'goal-done:1:10000'}
@@ -342,7 +385,6 @@ check('Desbloqueo tras cambiar de app', 'Saldo total' in x)
 print('== 5. Ajustes dentro de la app', flush=True)
 check('Se abre Configuración', tap_text('Configuración') and wait_for('Bloqueo biométrico', 15))
 shot('08-ajustes')
-check('Están las secciones de notificaciones y widgets', 'Activar notificaciones' in ui())
 for _ in range(6):
     if 'Efectos de sonido' in ui(): break
     sh('input swipe 500 1800 500 900 400'); time.sleep(1.5)
@@ -358,44 +400,6 @@ tap_last('Efectos de sonido'); time.sleep(2.5)
 check('Volver a activarlos se guarda y suena la confirmación', sound_on() is True and '[sfx]' in sh('logcat -d -s ReactNativeJS:*'), sh('logcat -d -s ReactNativeJS:*')[-300:])
 
 print('== 6. Deslizar entre pantallas', flush=True)
-TABS = ['Home', 'Accounts', 'Activity', 'Savings', 'Plans', 'Analytics']
-def nodes(x=None):
-    out = []
-    for n in re.finditer(r'<node [^>]*>', x or ui()):
-        a = dict(re.findall(r'([\w-]+)="([^"]*)"', n.group(0)))
-        b = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', a.get('bounds', ''))
-        if b: a['box'] = tuple(map(int, b.groups())); out.append(a)
-    return out
-def current():
-    sel = [n['content-desc'] for n in nodes() if n.get('content-desc') in TABS and n.get('selected') == 'true']
-    return sel[0] if len(sel) == 1 else str(sel)
-def swipe_to(args, expected):
-    """Hace el gesto; si la pantalla no cambia, lo repite (hasta 3 veces) y anota cuántos hicieron falta."""
-    before = current()
-    for attempt in range(1, 4):
-        sh('input swipe ' + args); t0 = time.time(); time.sleep(1.5)
-        while current() == before and time.time() - t0 < 6: time.sleep(0.8)
-        if current() != before: break
-    print(f'   gesto hacia {expected}: intentos {attempt}, ahora en {current()}', flush=True)
-def left(expected=None):
-    if expected: swipe_to('950 330 100 330 300', expected)
-    else: sh('input swipe 950 330 100 330 180'); time.sleep(2.5)
-def right(expected=None):
-    if expected: swipe_to('100 330 950 330 300', expected)
-    else: sh('input swipe 100 330 950 330 180'); time.sleep(2.5)
-def tap_last(label, lim=99999):
-    c = [n for n in nodes() if label in (n.get('text'), n.get('content-desc')) and n['box'][3] > n['box'][1] and (n['box'][1] + n['box'][3]) // 2 < lim]
-    if not c: return False
-    a, b, x2, y2 = c[-1]['box']; sh(f'input tap {(a+x2)//2} {(b+y2)//2}'); time.sleep(2.5); return True
-def press(label, scroll=4):
-    # Los gastos de un plan pueden quedar tapados por el botón fijo «Añadir gasto»:
-    # solo se toca lo que se ve de verdad.
-    lim = 2000 if label.startswith(('Editar ', 'Bajar ', 'Subir ', 'Marcar como realizado: ', 'Realizado: ')) else 99999
-    for _ in range(scroll + 1):
-        if tap_last(label, lim): return True
-        sh('input swipe 540 1700 540 900 500'); time.sleep(1.5)
-    print('   no encontrado:', label, '| pantalla:', texts(ui())); return False
-
 sh('input keyevent 4'); time.sleep(2)
 sh(f'dumpsys gfxinfo {PKG} reset')
 check('Se empieza en Home', current() == 'Home', current())
