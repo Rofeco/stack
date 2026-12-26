@@ -228,7 +228,7 @@ native_sync()
 n = notifications()
 open(f'{OUT}/notificaciones.txt', 'w').write('\n\n'.join(n.values()))
 if not n:
-    print('   DEBUG avisos:', sh('logcat -d -s BuckMe:* AndroidRuntime:*')[-3000:], flush=True)
+    print('   DEBUG avisos:', sh('logcat -d -s BuckMe:*')[-3000:], flush=True)
     print('   DEBUG datos:', sh(f'ls -la /data/data/{PKG}/files; head -c 300 /data/data/{PKG}/files/stack-data.json'), flush=True)
     print('   DEBUG notif:', sh('dumpsys notification | grep -i "stackfinance" | head -5'), flush=True)
 exp = {'pago puntual': f'up:1:{d(3)}', 'gasto recurrente': f'up:2:{d(5)}', 'ingreso previsto': f'up:3:{d(6)}',
@@ -393,8 +393,9 @@ check('Ajustes: sección Sonidos con interruptor y volumen', 'Efectos de sonido'
 def sound_on():
     return json.loads(sh(f'cat /data/data/{PKG}/files/stack-data.json'))['data']['settings'].get('sound_enabled')
 check('Los sonidos vienen activados', sound_on() is True)
-sh('logcat -c'); tap_last('Efectos de sonido'); time.sleep(2.5)
+tap_last('Efectos de sonido'); time.sleep(2.5)
 check('Desactivar los efectos se guarda', sound_on() is False)
+sh('logcat -c'); tap_last('Ocultar saldos'); time.sleep(1.5); tap_last('Ocultar saldos'); time.sleep(1.5)
 check('Con los efectos desactivados no suena nada', '[sfx]' not in sh('logcat -d -s ReactNativeJS:*'))
 tap_last('Efectos de sonido'); time.sleep(2.5)
 check('Volver a activarlos se guarda y suena la confirmación', sound_on() is True and '[sfx]' in sh('logcat -d -s ReactNativeJS:*'), sh('logcat -d -s ReactNativeJS:*')[-300:])

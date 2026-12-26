@@ -85,6 +85,7 @@ object Sync {
       val now = System.currentTimeMillis()
       val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       val enabled = snap != null && snap.settings.optBoolean("notif_enabled", false)
+      Log.i(TAG, "sync: datos=${snap != null} activados=$enabled")
       var next = Long.MAX_VALUE
 
       if (!enabled) {
@@ -98,6 +99,7 @@ object Sync {
         if (Build.VERSION.SDK_INT >= 23)
           for (n in nm.activeNotifications) if (n.tag != null && n.tag !in keys) nm.cancel(n.tag, 1)
         val allowed = Build.VERSION.SDK_INT < 24 || nm.areNotificationsEnabled()
+        Log.i(TAG, "sync: avisos=${all.size} permitidos=$allowed ya_mostrados=${shown.size}")
         for (r in all) {
           if (r.key in shown) continue
           if (r.at <= now) {
