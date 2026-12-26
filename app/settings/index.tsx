@@ -126,7 +126,7 @@ export default function Settings() {
       <Section title="Sonidos" />
       <Card style={{ gap: 14 }}>
         <Row icon="volume-high" title="Efectos de sonido" detail="Sonidos breves al pulsar y al guardar"
-          right={toggle('Efectos de sonido', s.sound_enabled, (v) => { mutate((db) => saveSetting(db, 'sound_enabled', v)).then(() => { if (v) play('confirm'); }); })} />
+          right={toggle('Efectos de sonido', s.sound_enabled, (v) => { mutate((db) => saveSetting(db, 'sound_enabled', v)).then(() => { if (v) play('confirm', true); }); })} />
         {s.sound_enabled && (
           <View>
             <Label>Volumen de los efectos: {volume} %</Label>
