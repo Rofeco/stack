@@ -227,10 +227,15 @@ def press(label, scroll=4):
 print('== 2. Notificaciones', flush=True)
 native_sync()
 n = notifications()
+for _ in range(6):
+    if len(n) >= 7: break
+    time.sleep(3); n = notifications()
+    print('   reintento de lectura de avisos:', len(n), flush=True)
 open(f'{OUT}/notificaciones.txt', 'w').write('\n\n'.join(n.values()))
 if not n:
     print('   DEBUG avisos:', sh('logcat -d -s BuckMe:*')[-3000:], flush=True)
     print('   DEBUG datos:', sh(f'ls -la /data/data/{PKG}/files; head -c 300 /data/data/{PKG}/files/stack-data.json'), flush=True)
+    raw = sh('dumpsys notification --noredact'); print('   DEBUG dumpsys:', len(raw), raw.count('NotificationRecord'), raw.count(PKG), flush=True)
     print('   DEBUG notif:', sh('dumpsys notification | grep -i "stackfinance" | head -5'), flush=True)
 exp = {'pago puntual': f'up:1:{d(3)}', 'gasto recurrente': f'up:2:{d(5)}', 'ingreso previsto': f'up:3:{d(6)}',
        'movimiento pendiente': f'pending:4:{d(-3)}', 'presupuesto superado': f'over:1:{d(0)[:7]}',
